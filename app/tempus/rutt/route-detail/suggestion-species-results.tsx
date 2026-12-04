@@ -30,7 +30,7 @@ export function SuggestionNotableRecent({ stop }: { stop: TempusSuggestedStop })
   if (stop.notable_recent.length === 0) return null
   return (
     <div className="mt-2.5 border-l border-border pl-2.5">
-      <p className="font-mono text-xs not-italic uppercase tracking-wide text-text-faint">
+      <p className="text-xs text-text-faint">
         Setts nyligen
       </p>
       <ul className="mt-1 flex flex-col gap-0.5 text-xs italic text-text-muted">
@@ -52,7 +52,7 @@ export function SuggestionBreakdown({ stop }: { stop: TempusSuggestedStop }) {
     <div className="mt-2.5 flex flex-col gap-2 text-xs italic text-text-muted">
       {stop.top_species.length > 0 ? (
         <p>
-          <span className="font-mono text-xs not-italic uppercase tracking-wide text-text-faint">
+          <span className="text-text-faint">
             Vanligast rapporterade:
           </span>{" "}
           {stop.top_species
@@ -64,7 +64,7 @@ export function SuggestionBreakdown({ stop }: { stop: TempusSuggestedStop }) {
         </p>
       ) : null}
       <p>
-        <span className="font-mono text-xs not-italic uppercase tracking-wide text-text-faint">
+        <span className="text-text-faint">
           Poängkomponenter:
         </span>{" "}
         artrikedom {stop.breakdown.richness_term.toFixed(1)} · jämnhet{" "}

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import type { TempusSoundRecording } from "@/app/lib/dal"
-import { axisKhz, clock, DEFAULT_RANGE, heightShare, lengthSeconds, loadStrengths, paintInk, type SonogramData } from "./sound-plate"
+import { axisKhz, clock, DEFAULT_RANGE, heightShare, lengthSeconds, paintInk, sonogramSource, type SonogramData } from "./sound-plate"
+import { watchSonogram } from "./sonogram-stream"
 
 type Range = { minHz: number; maxHz: number }
 
@@ -29,19 +30,18 @@ function InkLayer({ layer, width, bottom, height, onReady }: {
   const [ready, setReady] = useState(false)
   const { recording, ink, key } = layer
 
-  useEffect(() => {
-    let active = true
-    loadStrengths(recording)
-      .then((result) => {
-        if (!active || !canvas.current) return
-        strengths.current = result
-        paintInk(canvas.current, result.strengths, ink)
-        setReady(true)
-        onReady(key, { minHz: result.minHz, maxHz: result.maxHz })
-      })
-      .catch(() => { if (active) onReady(key, DEFAULT_RANGE) })
-    return () => { active = false }
-  }, [recording, ink, key, onReady])
+  // Drawn from the left while the file downloads.
+  useEffect(() => watchSonogram(
+    sonogramSource(recording),
+    (result) => {
+      if (!canvas.current) return
+      strengths.current = result
+      paintInk(canvas.current, result.strengths, ink)
+      setReady(true)
+      onReady(key, { minHz: result.minHz, maxHz: result.maxHz })
+    },
+    () => onReady(key, DEFAULT_RANGE),
+  ), [recording, ink, key, onReady])
 
   // Repaint in the new colours when the theme changes.
   useEffect(() => {
@@ -119,7 +119,7 @@ export function SonogramOverlay({ layers }: { layers: OverlayLayer[] }) {
         {layers.map((layer) => (
           <li key={layer.key} className="flex items-center gap-2 font-display text-xs italic text-text-muted">
             <span aria-hidden="true" className="h-0.5 w-5" style={{ backgroundColor: `var(${layer.ink})` }} />
-            <span className="capitalize">{layer.name}</span>
+            <span className="first-letter:uppercase">{layer.name}</span>
             {ranges[layer.key] ? <span className="text-text-faint">{Math.round(ranges[layer.key].minHz / 100) / 10}–{Math.round(ranges[layer.key].maxHz / 100) / 10} kHz</span> : null}
           </li>
         ))}

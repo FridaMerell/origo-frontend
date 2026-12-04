@@ -52,7 +52,7 @@ function SuggestionEntry({
           <span className="block text-base italic tracking-wide">
             {stop.locality || "Namnlöst område"}
           </span>
-          <span className="mt-0.5 block font-mono text-xs not-italic uppercase tracking-wide text-text-faint">
+          <span className="mt-0.5 block text-xs text-text-faint">
             {stop.county ? `${stop.county} · ` : ""}
             {stop.species_count} arter · {km(stop.distance_along_route_m)} in ·{" "}
             ≈{Math.round(stop.detour_m)} m från vägen (fågelväg)

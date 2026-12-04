@@ -7,6 +7,7 @@ export const primaryLinks = [
   { href: "/birdnet", label: "Birdnet", icon: "bird" },
   { href: "/taxa", label: "Taxonomier", icon: "leaf" },
   { href: "/sasong", label: "Säsong", icon: "leaf" },
+  { href: "/ljud", label: "Ljudklipp", icon: "folio" },
   { href: "/ljud/jamfor", label: "Jämför ljud", icon: "folio" },
 ] as const
 
@@ -15,11 +16,16 @@ export const mainLinks = primaryLinks.filter((link) =>
 )
 
 export const moreLinks = primaryLinks.filter((link) =>
-  link.href === "/rutt" || link.href === "/lokaler" || link.href === "/taxa" || link.href === "/sasong" || link.href === "/ljud/jamfor",
+  link.href === "/rutt" || link.href === "/lokaler" || link.href === "/taxa" || link.href === "/sasong" || link.href === "/ljud" || link.href === "/ljud/jamfor",
 )
 
-export const isActiveLink = (pathname: string, href: string) =>
+const matchesLink = (pathname: string, href: string) =>
   href === "/" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
+
+// A page under a longer link (/ljud/jamfor) belongs to that link, not to the shorter one (/ljud).
+export const isActiveLink = (pathname: string, href: string) =>
+  matchesLink(pathname, href) &&
+  !primaryLinks.some((link) => link.href.startsWith(`${href}/`) && matchesLink(pathname, link.href))
 
 type FieldIconName = (typeof primaryLinks)[number]["icon"] | "folio"
 

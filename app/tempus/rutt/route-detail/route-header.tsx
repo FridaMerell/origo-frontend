@@ -15,9 +15,9 @@ export function RouteTopBar({
     <div className="mb-3 flex items-baseline justify-between gap-3">
       <Link
         href="/rutt"
-        className="font-mono text-xs uppercase tracking-[.16em] text-text-muted no-underline hover:text-accent"
+        className="font-display text-xs italic text-text-muted no-underline hover:text-accent"
       >
-        ‹ Rutter
+        ← Rutter
       </Link>
       <div className="flex items-baseline gap-4">
         {mapsUrl ? (

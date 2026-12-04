@@ -5,6 +5,7 @@ export { fetchTempusPage, type TempusListParams, type TempusPage } from "./share
 export * from "./species"
 export * from "./checklists"
 export * from "./observations"
+export * from "./recordings"
 export * from "./routes"
 export * from "./geo"
 export * from "./interesting-spots"

@@ -32,14 +32,9 @@ export const soundsOf = (id: string) => fetchPart(id, "sounds")
 export const artfaktaOf = (id: string) => fetchPart(id, "artfakta")
 
 /**
- * Fetches a species' recordings and the file of the first one ahead of time, so the comparison does not
- * wait for them. The browser keeps the file (see `loadAudio`), so it is there when the sonogram asks for it.
+ * Fetches a species' list of recordings ahead of time, so the comparison does not wait for it. The sound files
+ * themselves are not: they stream when they are drawn or played.
  */
 export function prefetchSounds(id: string) {
-  void soundsOf(id)
-    .then((result) => {
-      const first = result?.sounds?.recordings[0]
-      if (first) void fetch(first.audio_url, { cache: "force-cache" }).catch(() => {})
-    })
-    .catch(() => {})
+  void soundsOf(id).catch(() => {})
 }

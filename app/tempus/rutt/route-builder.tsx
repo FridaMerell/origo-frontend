@@ -53,9 +53,9 @@ export default function RouteBuilder() {
     <div className="container mx-auto max-w-4xl py-5 max-sm:px-3 sm:py-7">
       <Link
         href="/rutt"
-        className="mb-3 flex w-fit items-center font-mono text-xs uppercase tracking-[.16em] text-text-muted no-underline hover:text-accent"
+        className="mb-3 flex w-fit font-display text-xs italic text-text-muted no-underline hover:text-accent"
       >
-        ‹ Rutter
+        ← Rutter
       </Link>
 
       <form className="flex flex-col gap-3" onSubmit={submit}>
@@ -105,7 +105,7 @@ export default function RouteBuilder() {
             <div className="border-x border-b border-border px-3 py-2 font-display text-sm italic text-text-faint">
               <span className="flex items-center justify-between">
                 Sökkorridor
-                <output className="font-mono text-sm not-italic text-text-muted">
+                <output className="text-sm text-text-muted">
                   {corridorKm} km · {(corridorKm * 1000).toLocaleString("sv-SE")} m
                 </output>
               </span>
@@ -149,7 +149,7 @@ export default function RouteBuilder() {
             {pending ? "Sparar…" : "Spara rutt"}
           </Button>
           {planned ? (
-            <span className="font-mono text-xs uppercase tracking-[.14em] text-text-muted">
+            <span className="font-display text-sm italic text-text-muted">
               {formatKm(planned.distanceMetres)} körväg
             </span>
           ) : null}

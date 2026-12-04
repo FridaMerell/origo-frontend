@@ -133,6 +133,7 @@ export const TEMPUS_ENDPOINTS = {
   checklistItems: "/api/tempus/checklist-items/",
   observations: "/api/tempus/observations/",
   allObservations: "/api/tempus/all-observations/",
+  recordings: "/api/tempus/recordings/",
   observationsByCategory: "/api/tempus/observations/by-category/",
   allObservationsByCategory: "/api/tempus/all-observations/by-category/",
   observationsSyncChecklists: "/api/tempus/observations/sync-checklists/",

@@ -25,7 +25,7 @@ const CELL = "border-b border-r border-border"
 const CELL_TRIGGER = "h-10 w-full justify-between px-3 text-sm hover:bg-accent-wash/20"
 
 // A text trigger that opens a small menu, like the start page's landscape select.
-function FilterMenu({
+export function FilterMenu({
   label,
   value,
   alignRight = false,
@@ -62,7 +62,7 @@ function FilterMenu({
   )
 }
 
-function Choices({
+export function Choices({
   options,
   value,
   onChoose,

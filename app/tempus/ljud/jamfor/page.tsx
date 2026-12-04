@@ -2,6 +2,7 @@
 
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react"
 import type { TempusSoundRecording, TempusSpeciesExtended } from "@/app/lib/dal"
+import { Button } from "@/app/components/ui/Button"
 import { copyText } from "@/app/components/ui/CopyButton"
 import { usePageMeta } from "@/app/lib/use-page-meta"
 import { Tabs, type TabItem } from "@/app/components/ui/Tabs"
@@ -9,7 +10,7 @@ import { useToast } from "@/app/components/ui/ToastProvider"
 import { loadSpeciesByTaxonIds } from "@/app/tempus/_actions/species"
 import { speciesName } from "@/app/tempus/_state/tempus-context"
 import { ObservationSpeciesSearch } from "@/app/tempus/observationer/observation-species-search"
-import { Plate, placeName, soundName } from "@/app/tempus/ui/sound-plate"
+import { ownRecording, Plate, placeName, soundName } from "@/app/tempus/ui/sound-plate"
 import { SonogramOverlay } from "@/app/tempus/ui/sonogram-overlay"
 import { useSpeciesPage } from "@/app/tempus/ui/use-species-page"
 import { soundsOf } from "../sound-data"
@@ -26,6 +27,58 @@ const MODE_TABS: Array<TabItem<Mode>> = [
 ]
 
 type Progress = { current: number; playing: boolean }
+
+/** A sound file of the user's own. It stays in the browser: played and analysed from a local address, never sent anywhere. */
+type Upload = { name: string; details: string; recording: TempusSoundRecording }
+
+/** The file's format and size, e.g. "MP3 · 7,1 MB". */
+const fileDetails = (file: File) => {
+  const extension = file.name.includes(".") ? file.name.split(".").pop()! : file.type.replace(/^audio\//, "")
+  const megabytes = (file.size / 1_000_000).toLocaleString("sv-SE", { maximumFractionDigits: 1 })
+  return [extension.toUpperCase(), `${megabytes} MB`].filter(Boolean).join(" · ")
+}
+// Its place among the sheet's recordings; Dyntaxa ids are digits, so it never meets a species.
+const UPLOAD_KEY = "fil"
+
+function UploadCell({ upload, ink, overlay, onProgress, onReplace, onRemove }: {
+  upload: Upload
+  ink: string
+  overlay: boolean
+  onProgress: (id: string, progress: Progress) => void
+  onReplace: () => void
+  onRemove: () => void
+}) {
+  return (
+    <section className="min-w-0 border-b border-r border-border p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 font-display text-lg font-medium">
+            <span aria-hidden="true" className="h-0.5 w-5 shrink-0" style={{ backgroundColor: `var(${ink})` }} />
+            Ditt ljud
+          </h2>
+          <p className="truncate font-display text-xs italic text-text-muted">{upload.name}</p>
+        </div>
+        <button type="button" onClick={onRemove} className="shrink-0 font-display text-xs italic text-text-muted underline decoration-border max-sm:-my-2 max-sm:px-1 max-sm:py-2 max-sm:text-sm underline-offset-4 transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+          Ta bort
+        </button>
+      </div>
+      <div className="pt-3">
+        <Plate
+          key={String(upload.recording.id)}
+          recording={upload.recording}
+          file={{ name: upload.name, details: upload.details }}
+          compact
+          ink={ink}
+          hideSonogram={overlay}
+          onProgress={(current, playing) => onProgress(UPLOAD_KEY, { current, playing })}
+        />
+        <button type="button" onClick={onReplace} className="mt-2 font-display text-xs italic text-text-muted underline decoration-border max-sm:py-2 max-sm:text-sm underline-offset-4 transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+          Byt fil
+        </button>
+      </div>
+    </section>
+  )
+}
 
 function SpeciesCell({ item, extended, error, ink, overlay, chosenId, onChoose, onRecording, onProgress, onRemove }: {
   item: CompareSpecies
@@ -127,6 +180,44 @@ export default function Page() {
   const [extendedById, setExtendedById] = useState<Record<string, TempusSpeciesExtended | null>>({})
   const [errorById, setErrorById] = useState<Record<string, string>>({})
   const requested = useRef(new Set<string>())
+  const [upload, setUpload] = useState<Upload | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const uploads = useRef(0)
+
+  // The file's local address is let go when it is replaced or removed, or the page is left.
+  useEffect(() => {
+    if (!upload) return
+    const url = upload.recording.audio_url
+    return () => URL.revokeObjectURL(url)
+  }, [upload])
+
+  // Its length is read first, so a long file is drawn from the left while it is read like the recordings are.
+  const chooseFile = (file: File) => {
+    const url = URL.createObjectURL(file)
+    const probe = new Audio()
+    probe.preload = "metadata"
+    probe.onloadedmetadata = () => {
+      const seconds = Number.isFinite(probe.duration) ? probe.duration : 0
+      probe.removeAttribute("src")
+      uploads.current += 1
+      setUpload({ name: file.name, details: fileDetails(file), recording: ownRecording(`${UPLOAD_KEY}-${uploads.current}`, url, seconds) })
+    }
+    probe.onerror = () => {
+      URL.revokeObjectURL(url)
+      toast({ title: "Filen kunde inte läsas som ljud", description: `Webbläsaren kan inte spela ${file.name}.`, variant: "error" })
+    }
+    probe.src = url
+  }
+
+  const removeUpload = () => {
+    setUpload(null)
+    // Otherwise a file removed while it played would leave "Pausa alla" behind.
+    setProgress((current) => {
+      const next = { ...current }
+      delete next[UPLOAD_KEY]
+      return next
+    })
+  }
 
   // Every species still missing is fetched at once, each on its own, and shows as soon as it arrives.
   useEffect(() => {
@@ -209,12 +300,18 @@ export default function Page() {
     })
   }
 
-  const names = species.map((item) => item.name)
+  const names = [...species.map((item) => item.name), ...(upload ? ["ditt ljud"] : [])]
   const title = names.length > 0 ? new Intl.ListFormat("sv", { style: "long", type: "conjunction" }).format(names) : "Jämför ljud"
-  const layers = species.flatMap((item, position) => {
-    const recording = recordings[item.id]
-    return recording ? [{ key: item.id, recording, ink: inkOf(position), name: item.name, current: progress[item.id]?.current ?? 0, playing: progress[item.id]?.playing ?? false }] : []
-  })
+  // The file takes the next ink after the species.
+  const uploadInk = inkOf(species.length)
+  const layers = [
+    ...species.flatMap((item, position) => {
+      const recording = recordings[item.id]
+      return recording ? [{ key: item.id, recording, ink: inkOf(position), name: item.name, current: progress[item.id]?.current ?? 0, playing: progress[item.id]?.playing ?? false }] : []
+    }),
+    ...(upload ? [{ key: UPLOAD_KEY, recording: upload.recording, ink: uploadInk, name: "ditt ljud", current: progress[UPLOAD_KEY]?.current ?? 0, playing: progress[UPLOAD_KEY]?.playing ?? false }] : []),
+  ]
+  const cellCount = species.length + (upload ? 1 : 0)
 
   return (
     <div className="container mx-auto py-5 max-sm:px-3 sm:py-7">
@@ -235,7 +332,8 @@ export default function Page() {
           <h1 className="font-display text-xl font-medium italic tracking-wide text-balance first-letter:uppercase sm:text-3xl">{title}</h1>
         </div>
 
-        <div className="border-t border-border">
+        {/* Two ways onto the sheet, side by side in one ruled row: a species, or a recording of one's own. */}
+        <div className="grid border-t border-border sm:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
         <ObservationSpeciesSearch
           label="Art att lägga till"
           query={query}
@@ -251,17 +349,38 @@ export default function Page() {
             setQuery("")
           }}
         />
+        <div className="min-w-0 border-x border-b border-border px-3 py-2 font-display text-[9px] italic text-text-faint sm:border-l-0">
+          Eget ljud
+          <input
+            ref={fileInput}
+            type="file"
+            accept="audio/*"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              // Cleared so the same file can be chosen again after it was removed.
+              event.target.value = ""
+              if (file) chooseFile(file)
+            }}
+          />
+          <span className="mt-1 flex h-9 min-w-0 items-center justify-between gap-2">
+            <span className="min-w-0 truncate text-xs text-text-muted">{upload ? upload.name : "Din egen inspelning"}</span>
+            <Button type="button" variant="paper" size="sm" className="shrink-0" onClick={() => fileInput.current?.click()}>
+              {upload ? "Byt fil" : "Välj fil"}
+            </Button>
+          </span>
+        </div>
         </div>
 
         {!ready ? null : importing ? (
           <p role="status" className="py-8 text-center font-display text-sm italic text-text-muted">Hämtar det delade bladet…</p>
-        ) : species.length === 0 ? null : (
+        ) : cellCount === 0 ? null : (
           <>
             <Tabs tabs={MODE_TABS} active={mode} onChange={setMode} className="mt-5" />
 
             {mode === "overlay" && layers.length > 0 ? <div className="mt-3"><SonogramOverlay layers={layers} /></div> : null}
 
-            {species.length > 1 ? (
+            {cellCount > 1 ? (
               <div className="mt-3 flex">
                 <button type="button" onClick={toggleAll} aria-label={anyPlaying ? "Pausa alla inspelningar" : "Spela alla inspelningar samtidigt"} className="group inline-flex cursor-pointer items-center gap-2.5 text-xs text-text transition-colors duration-150 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                   <span className="grid size-8 place-items-center rounded-full bg-accent text-surface transition-[background-color,transform] duration-150 group-hover:bg-accent-hover group-active:scale-95 motion-reduce:transition-none">
@@ -288,6 +407,7 @@ export default function Page() {
                   onRemove={() => remove(item.id)}
                 />
               ))}
+              {upload ? <UploadCell upload={upload} ink={uploadInk} overlay={mode === "overlay"} onProgress={onProgress} onReplace={() => fileInput.current?.click()} onRemove={removeUpload} /> : null}
             </div>
           </>
         )}

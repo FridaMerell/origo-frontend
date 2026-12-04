@@ -57,7 +57,7 @@ export function RedListMark({ category }: { category: string }) {
   return (
     <span
       title={RED_LIST_LABELS[category] ?? category}
-      className="ml-1.5 border-b border-danger font-mono text-xs not-italic uppercase tracking-wide text-danger"
+      className="ml-1.5 border-b border-danger text-xs text-danger"
     >
       {category}
     </span>

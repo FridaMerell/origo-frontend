@@ -8,7 +8,8 @@ const ALLOWED_FOLDERS = ["verso", "flux", "apsis", "opus"];
 
 // The browser compresses Tempus photos to at most this before uploading.
 const TEMPUS_MAX_BYTES = 3 * 1024 * 1024;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TEMPUS_RECORDING_MAX_BYTES = 25 * 1024 * 1024;
+const UUID_PATTERN =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Tempus photos go in the observation's own folder, tempus/<user>/<taxon>/<observation>.
 // The path comes from the observation itself, never from what the client sends.
@@ -55,6 +56,17 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (!target) {
       return NextResponse.json({ error: "Observationen finns inte eller är inte din." }, { status: 403 });
     }
+  } else if (folder === "tempus-recordings") {
+    // Sound recordings may not be identified yet, so they go in the user's own
+    // recordings folder, tempus/<user>/recordings, rather than under a taxon.
+    if (files.some((file) => !file.type.startsWith("audio/") || file.size > TEMPUS_RECORDING_MAX_BYTES)) {
+      return NextResponse.json({ error: "Bara ljudfiler på högst 25 MB kan laddas upp." }, { status: 400 });
+    }
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    target = `tempus/${user.id}/recordings`;
   } else if (typeof folder === "string" && ALLOWED_FOLDERS.includes(folder)) {
     target = folder;
   }
@@ -93,7 +105,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   } catch (error) {
     console.error("Upload to R2 failed:", error, "endpoint:", STORAGE_ENDPOINT, "bucket:", STORAGE_BUCKET);
     return NextResponse.json(
-      { error: folder === "tempus" ? "Lagringen svarade inte. Försök igen." : (error as Error).message },
+      { error: folder === "tempus" || folder === "tempus-recordings" ? "Lagringen svarade inte. Försök igen." : (error as Error).message },
       { status: 400 }
     );
   }

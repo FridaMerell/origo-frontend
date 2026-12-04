@@ -24,9 +24,13 @@ export async function GET(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Audio players ask for byte ranges; Safari will not play a clip, and no
+  // browser can seek in one, unless the range is answered with a 206.
+  const range = request.headers.get("range") ?? undefined;
+
   try {
     const result = await storage.send(
-      new GetObjectCommand({ Bucket: STORAGE_BUCKET, Key: key })
+      new GetObjectCommand({ Bucket: STORAGE_BUCKET, Key: key, Range: range })
     );
     if (!result.Body) {
       return NextResponse.json({ error: "File not found" }, { status: 404 });
@@ -34,13 +38,22 @@ export async function GET(request: Request): Promise<NextResponse> {
 
     const headers: Record<string, string> = {
       "Content-Type": result.ContentType ?? "application/octet-stream",
+      "Accept-Ranges": "bytes",
     };
     if (result.ContentDisposition) headers["Content-Disposition"] = result.ContentDisposition;
+    if (result.ContentLength !== undefined) headers["Content-Length"] = String(result.ContentLength);
+    if (result.ContentRange) headers["Content-Range"] = result.ContentRange;
 
-    return new NextResponse(result.Body.transformToWebStream(), { headers });
+    return new NextResponse(result.Body.transformToWebStream(), {
+      status: result.ContentRange ? 206 : 200,
+      headers,
+    });
   } catch (error) {
     if ((error as { name?: string }).name === "NoSuchKey") {
       return NextResponse.json({ error: "File not found" }, { status: 404 });
+    }
+    if ((error as { name?: string }).name === "InvalidRange") {
+      return NextResponse.json({ error: "Range not satisfiable" }, { status: 416 });
     }
     return NextResponse.json(
       { error: (error as Error).message },

@@ -6,10 +6,10 @@ const RECORDINGS_PER_PAGE = 25
 
 export const metadata: Metadata = {
   title: "Ljudklipp | Tempus",
-  description: "Dina ljudklipp, identifierade och oidentifierade.",
+  description: "Allas ljudklipp, identifierade och oidentifierade.",
 }
 
 export default async function RecordingsPage() {
-  const initial = await loadRecordingsPage({ page: 1, pageSize: RECORDINGS_PER_PAGE, identified: null })
+  const initial = await loadRecordingsPage({ page: 1, pageSize: RECORDINGS_PER_PAGE, identified: null, mine: false })
   return <RecordingList initial={initial} pageSize={RECORDINGS_PER_PAGE} />
 }

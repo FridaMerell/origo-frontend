@@ -6,6 +6,7 @@ import { LinkButton } from "@/app/components/ui/Button"
 import { Pager } from "@/app/components/ui/Pager"
 import { Choices, FilterMenu } from "@/app/tempus/observationer/observation-filter"
 import type { Page } from "@/app/lib/dal/pagination"
+import { formatUserName } from "@/app/lib/format-user-name"
 import { formatDate } from "@/app/lib/formatters"
 import { usePaginatedList } from "@/app/lib/use-paginated-list"
 import { loadRecordingsPage, type RecordingRow } from "@/app/tempus/_actions/recordings"
@@ -19,14 +20,21 @@ const TABS: Array<{ id: Selection; label: string }> = [
   { id: "identifierade", label: "Identifierade" },
 ]
 
+type Owner = "alla" | "mina"
+
+const OWNERS: Array<{ id: Owner; label: string }> = [
+  { id: "alla", label: "Alla personer" },
+  { id: "mina", label: "Mina klipp" },
+]
+
 const EMPTY: Record<Selection, string> = {
   alla: "Inga klipp.",
   oidentifierade: "Inga oidentifierade klipp.",
   identifierade: "Inga identifierade klipp.",
 }
 
-// The /observationer register: same cells, same sizes.
-const COLUMNS = "sm:grid-cols-[2.75rem_minmax(0,1.6fr)_9rem_minmax(0,1fr)_6rem]"
+// The /observationer register: same cells, same sizes, plus the person who uploaded the clip.
+const COLUMNS = "sm:grid-cols-[2.75rem_minmax(0,1.6fr)_minmax(0,1fr)_9rem_minmax(0,1fr)_6rem]"
 const ROW_CELL = "flex min-w-0 flex-col justify-center gap-0.5 border-r border-border py-2.5 text-sm italic"
 const HEAD_CELL = "flex h-8 items-center border-b border-r border-border"
 
@@ -38,19 +46,21 @@ function shortDate(value: string) {
 type Shown = { results: RecordingRow[]; count: number; totalPages: number }
 
 /**
- * The user's clips as a register sheet. The first page comes rendered from the
+ * Every user's clips as a register sheet. The first page comes rendered from the
  * server; selection and pages are the page's own state, not part of the address.
  */
 export function RecordingList({ initial, pageSize }: { initial: Page<RecordingRow>; pageSize: number }) {
   const [selection, setSelection] = useState<Selection>("alla")
+  const [owner, setOwner] = useState<Owner>("alla")
   // Nothing is fetched in the browser until the user changes something; until then the server's page is shown.
   const [touched, setTouched] = useState(false)
   const identified = selection === "alla" ? null : selection === "identifierade"
+  const mine = owner === "mina"
   const list = usePaginatedList({
-    paramsKey: selection,
+    paramsKey: `${selection}-${owner}`,
     pageSize,
     enabled: touched,
-    load: (page, size) => loadRecordingsPage({ page, pageSize: size, identified }),
+    load: (page, size) => loadRecordingsPage({ page, pageSize: size, identified, mine }),
   })
 
   // While the next page loads the hook answers an empty page; keep the last loaded one in view meanwhile.
@@ -88,6 +98,27 @@ export function RecordingList({ initial, pageSize }: { initial: Page<RecordingRo
     </FilterMenu>
   )
 
+  const ownerMenu = (
+    <FilterMenu
+      label="Alla personer"
+      value={owner === "alla" ? null : OWNERS.find((item) => item.id === owner)?.label ?? null}
+      alignRight
+      triggerClassName="text-[9px]"
+    >
+      {(close) => (
+        <Choices
+          value={owner}
+          options={OWNERS.map((item) => ({ value: item.id, label: item.label }))}
+          onChoose={(next) => {
+            close()
+            setTouched(true)
+            setOwner(next as Owner)
+          }}
+        />
+      )}
+    </FilterMenu>
+  )
+
   return (
     <div className="container mx-auto py-5 max-sm:px-3 sm:py-7">
       <article className="rounded-card border border-border bg-surface text-text shadow-card">
@@ -96,12 +127,13 @@ export function RecordingList({ initial, pageSize }: { initial: Page<RecordingRo
             <span>Ljudklipp</span>
             <span className="flex items-center gap-4">
               <span>{shown.count} klipp</span>
+              {ownerMenu}
               {selectionMenu}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-            <h1 className="font-display text-2xl font-medium italic tracking-wide sm:text-3xl">Dina ljudklipp</h1>
+            <h1 className="font-display text-2xl font-medium italic tracking-wide sm:text-3xl">{mine ? "Mina ljudklipp" : "Ljudklipp"}</h1>
             <LinkButton href="/ljud/ny" variant="paper-bordered" rounded="rounded-none" className="w-fit shrink-0 text-sm no-underline">
               Ladda upp ljudfiler
             </LinkButton>
@@ -112,6 +144,7 @@ export function RecordingList({ initial, pageSize }: { initial: Page<RecordingRo
           <div className={`hidden border-l border-t border-border font-display text-[9px] italic text-text-muted sm:grid ${COLUMNS}`}>
             <span className={`${HEAD_CELL} justify-center px-1`}>Nr</span>
             <span className={`${HEAD_CELL} px-3`}>Artens namn</span>
+            <span className={`${HEAD_CELL} px-3`}>Person</span>
             <span className={`${HEAD_CELL} px-3`}>Uppladdat</span>
             <span className={`${HEAD_CELL} px-3`}>Fil</span>
             <span className={`${HEAD_CELL} justify-center px-1`}>Observation</span>
@@ -125,6 +158,7 @@ export function RecordingList({ initial, pageSize }: { initial: Page<RecordingRo
             <ol aria-busy={loading} className={`border-l border-t border-border transition-opacity sm:border-t-0 ${loading ? "opacity-50" : ""}`}>
               {shown.results.map((recording, index) => {
                 const name = recording.speciesName ?? "Oidentifierad"
+                const person = formatUserName(recording)
                 return (
                   <li key={recording.id}>
                     <Link
@@ -141,8 +175,14 @@ export function RecordingList({ initial, pageSize }: { initial: Page<RecordingRo
                           <span className="truncate pr-0.5 text-xs text-text-muted">{recording.scientificName}</span>
                         ) : null}
                       </span>
+                      <span className={`${ROW_CELL} hidden px-3 sm:flex`}>
+                        <span className="truncate pr-0.5">{person}</span>
+                      </span>
                       <span className={`${ROW_CELL} col-start-2 row-start-2 border-t px-3 text-text-muted sm:col-start-auto sm:row-start-auto sm:border-t-0 sm:text-text`}>
-                        <span className="truncate pr-0.5">{shortDate(recording.created_at)}</span>
+                        <span className="truncate pr-0.5">
+                          {shortDate(recording.created_at)}
+                          <span className="sm:hidden"> · {person}</span>
+                        </span>
                       </span>
                       <span className={`${ROW_CELL} hidden px-3 sm:flex`}>
                         <span className="truncate pr-0.5">{recordingFileName(recording.url)}</span>

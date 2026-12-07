@@ -1,7 +1,8 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getTempusObservationItem } from "@/app/lib/dal/tempus/observations"
+import { getTempusObservationItem, getTempusPublicObservationItem } from "@/app/lib/dal/tempus/observations"
+import { formatUserName } from "@/app/lib/format-user-name"
 import { getTempusRecordingItem } from "@/app/lib/dal/tempus/recordings"
 import { getTempusSpeciesItems } from "@/app/lib/dal/tempus/species"
 import { formatDate } from "@/app/lib/formatters"
@@ -25,9 +26,11 @@ export default async function RecordingDetailPage({ params }: PageProps) {
   const recording = await getTempusRecordingItem(id)
   if (!recording) notFound()
 
+  // Someone else's clip links to their observation, which only the public endpoint returns.
+  const loadObservation = recording.editable ? getTempusObservationItem : getTempusPublicObservationItem
   const [species, observation] = await Promise.all([
     recording.species ? getTempusSpeciesItems([recording.species]).then((items) => items[0] ?? null) : null,
-    recording.observation ? getTempusObservationItem(recording.observation) : null,
+    recording.observation ? loadObservation(recording.observation) : null,
   ])
   const name = species ? species.swedish_name || species.scientific_name : recording.species_detail?.swedish_name || null
   const uploadedAt = new Date(recording.created_at)
@@ -52,6 +55,7 @@ export default async function RecordingDetailPage({ params }: PageProps) {
           <p className="mt-1 truncate text-xs text-text-muted">
             {recordingFileName(recording.url)}
             {Number.isNaN(uploadedAt.getTime()) ? "" : `, uppladdat ${formatDate(uploadedAt)}`}
+            {recording.editable ? "" : ` av ${formatUserName(recording)}`}
           </p>
         </header>
 
@@ -59,10 +63,23 @@ export default async function RecordingDetailPage({ params }: PageProps) {
           <RecordingPlate id={recording.id} url={recording.url} />
         </section>
 
-        <RecordingEditor
-          recording={recording}
-          observation={observation ? { id: observation.id, observedAt: observation.observed_at } : null}
-        />
+        {recording.editable ? (
+          <RecordingEditor
+            recording={recording}
+            observation={observation ? { id: observation.id, observedAt: observation.observed_at } : null}
+          />
+        ) : observation ? (
+          // Someone else's clip: its observation can be opened, nothing can be changed.
+          <section className="px-4 py-3 sm:px-5">
+            <h2 className="font-display text-sm font-medium italic">Observation</h2>
+            <Link
+              href={`/observationer/${observation.id}`}
+              className="mt-1 inline-block font-display text-sm italic text-accent underline decoration-accent/40 underline-offset-4 hover:text-accent-hover"
+            >
+              Observation {formatDate(new Date(observation.observed_at))}
+            </Link>
+          </section>
+        ) : null}
       </article>
     </div>
   )

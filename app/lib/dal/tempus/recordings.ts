@@ -6,11 +6,17 @@ import type { TempusObservationSpeciesDetail } from "./observations"
 
 // A sound clip the user uploaded. The file lies in R2 under
 // tempus/<user>/recordings/ and is read through /api/files. The species is
-// empty until the clip has been identified; `observation` is an own
-// observation of the same species. The API returns the user's own clips only.
+// empty until the clip has been identified; `observation` is the uploader's
+// observation of the same species. Every signed-in user sees
+// every clip; `mine: true` lists only one's own.
 export type TempusRecording = {
   id: string
   user: number
+  username: string
+  first_name: string
+  last_name: string
+  // Only the uploader may change or delete a clip; decided by the backend.
+  editable: boolean
   url: string
   species: string | null
   species_detail: TempusObservationSpeciesDetail | null

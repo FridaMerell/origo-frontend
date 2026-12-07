@@ -24,16 +24,21 @@ export type RecordingResult = {
 
 export type RecordingRow = TempusRecording & { speciesName: string | null; scientificName: string | null }
 
-/** One page of the user's clips, newest first, with the species names; `identified` null means all clips. */
+/**
+ * One page of clips, newest first, with the species names; `identified` null means all clips,
+ * `mine` only the user's own.
+ */
 export async function loadRecordingsPage(input: {
   page: number
   pageSize: number
   identified: boolean | null
+  mine: boolean
 }): Promise<TempusPage<RecordingRow>> {
   const recordings = await getTempusRecordingsPage({
     page: input.page,
     page_size: input.pageSize,
     has_species: input.identified ?? undefined,
+    mine: input.mine || undefined,
   })
   const species = await getTempusSpeciesItems(
     recordings.results.flatMap((recording) => (recording.species ? [recording.species] : [])),

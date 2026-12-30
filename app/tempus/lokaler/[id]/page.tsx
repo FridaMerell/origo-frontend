@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { preload } from "react-dom"
 import { getTempusChecklistsPage } from "@/app/lib/dal/tempus/checklists"
 import { getTempusInterestingSpots } from "@/app/lib/dal/tempus/interesting-spots"
 import { getTempusLocaleItem } from "@/app/lib/dal/tempus/geo"
@@ -60,14 +59,6 @@ export default async function LocaleDetailPage({ params, searchParams }: PagePro
       })
     : Promise.resolve(null)
   const [checklistsPage, interestingSpots] = await Promise.all([checklistsPagePromise, interestingSpotsPromise])
-
-  // Marktäcket för kartan är det som tar längst tid att få fram (ca 6,6 MB från
-  // backend). Hämtningen startade tidigare först när kartans JavaScript hade
-  // laddats och körts; en preload i sidhuvudet låter webbläsaren börja redan
-  // när HTML:en tolkas. Adressen och uppgifterna måste vara exakt de som
-  // getLocaleLandCoverFetch skickar (app/lib/land-cover.ts) för att svaret ska
-  // återanvändas.
-  preload(`/api/tempus/geo?locale=${locale.id}&resource=locale-land-cover-fetch`, { as: "fetch", crossOrigin: "use-credentials" })
 
   return (
     <main className="container py-5 max-sm:px-4 sm:py-7">

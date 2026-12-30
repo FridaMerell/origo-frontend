@@ -2,14 +2,18 @@
 
 import { AppLink as Link } from "@/app/components/ui/AppLink"
 import { usePathname } from "next/navigation"
-import { BellIcon, CalendarIcon, ChevronDownIcon, ImageIcon, ListTodoIcon, ReceiptIcon, RulerIcon, ScrollTextIcon, ThermometerIcon } from "lucide-react"
+import { useState } from "react"
+import { BellIcon, CalendarIcon, ChevronDownIcon, ImageIcon, ListTodoIcon, MapIcon, ReceiptIcon, RulerIcon, ScrollTextIcon, SettingsIcon, ThermometerIcon } from "lucide-react"
 import { useDismissableOpen } from "@/app/components/ui/use-dismissable-open"
+import { Drawer } from "@/app/components/ui/Drawer"
+import { HouseForm } from "@/app/verso/installningar/house-form"
 import { useFacilities } from "@/app/verso/_state/verso-context"
 import { ORIGO_VERSION } from "@/app/lib/config"
 import { APP_LINKS } from "@/app/lib/tenant-links"
 import { useAppHrefs } from "@/app/components/ui/use-app-hrefs"
 import Logo from "@/app/verso/ui/Logo"
 import { Profile } from "@/app/components/ui/Profile"
+import { Button } from "@/app/components/ui/Button"
 
 /** Items with a `module` are shown only for houses with that entry in `House.modules`. */
 const NAV_ITEMS: { label: string; href: string; icon: typeof CalendarIcon; module?: string }[] = [
@@ -18,8 +22,11 @@ const NAV_ITEMS: { label: string; href: string; icon: typeof CalendarIcon; modul
   { label: "Uppvärmning", href: "/uppvarmning", icon: ThermometerIcon, module: "residential_heating" },
   { label: "Ritningar", href: "/ritningar", icon: RulerIcon },
   { label: "Bilder", href: "/bilder", icon: ImageIcon },
-  { label: "Historia", href: "/historia", icon: ScrollTextIcon },  { label: "Ekonomi", href: "/ekonomi", icon: ReceiptIcon },
+  { label: "Historia", href: "/historia", icon: ScrollTextIcon },
+  { label: "Historisk karta", href: "/historia/karta", icon: MapIcon },
+  { label: "Ekonomi", href: "/ekonomi", icon: ReceiptIcon },
   { label: "Uppdateringar", href: "/updates", icon: BellIcon },
+  { label: "Inställningar", href: "/installningar", icon: SettingsIcon },
 ]
 
 function ModeToggle({
@@ -40,12 +47,10 @@ function ModeToggle({
       className="flex items-center gap-2.5 px-2.5 py-2 text-sm text-text-muted"
     >
       <span
-        className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
-        style={{ background: dark ? "var(--accent)" : "var(--border)" }}
+        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${dark ? "bg-accent" : "bg-border"}`}
       >
         <span
-          className="inline-block size-3.5 rounded-full bg-surface transition-transform"
-          style={{ transform: dark ? "translateX(18px)" : "translateX(3px)" }}
+          className={`inline-block size-3.5 rounded-full bg-surface transition-transform ${dark ? "translate-x-[18px]" : "translate-x-[3px]"}`}
         />
       </span>
       {dark ? "Dark mode" : "Light mode"}
@@ -58,9 +63,30 @@ export type SidebarProps = {
   onToggleMode: () => void
 }
 
-const FacilitySelector = () => {
+/** Drawer with an empty house form; the created house becomes the selected one. */
+const NewHouseDrawer = ({
+  open,
+  onOpenChange,
+  onCreated,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCreated?: () => void
+}) => (
+  <Drawer title="Nytt hus" open={open} onOpenChange={onOpenChange}>
+    <HouseForm
+      onSaved={() => {
+        onOpenChange(false)
+        onCreated?.()
+      }}
+    />
+  </Drawer>
+)
+
+const FacilitySelector = ({ onNavigate }: { onNavigate?: () => void }) => {
   const { facilities, selectedFacility, selectFacility } = useFacilities()
   const { open, setOpen, ref } = useDismissableOpen<HTMLDivElement>()
+  const [creating, setCreating] = useState(false)
 
   return (
     <div ref={ref} className="relative mt-1">
@@ -90,8 +116,34 @@ const FacilitySelector = () => {
               {facility.name}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              setCreating(true)
+            }}
+            className="mt-1 block w-full truncate border-t border-border px-2.5 pb-1.5 pt-2 text-left text-sm text-text-muted hover:bg-accent-wash hover:text-accent"
+          >
+            Nytt hus
+          </button>
         </div>
       )}
+      <NewHouseDrawer open={creating} onOpenChange={setCreating} onCreated={onNavigate} />
+    </div>
+  )
+}
+
+/** Shown when the user belongs to no house yet, so the first one can be created. */
+const NoFacilities = ({ onNavigate }: { onNavigate?: () => void }) => {
+  const [creating, setCreating] = useState(false)
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <p className="m-0 font-semibold">Inga fastigheter tillgängliga</p>
+      <Button type="button" variant="paper-bordered" size="sm" onClick={() => setCreating(true)}>
+        Nytt hus
+      </Button>
+      <NewHouseDrawer open={creating} onOpenChange={setCreating} onCreated={onNavigate} />
     </div>
   )
 }
@@ -119,9 +171,9 @@ export function SidebarContent({
         <div className="mt-2 text-sm text-text-muted">
           {
             facilities.length === 0 ? (
-              <p className="font-semibold">Inga fastigheter tillgängliga</p>
+              <NoFacilities onNavigate={onNavigate} />
             ) : (
-              <FacilitySelector />
+              <FacilitySelector onNavigate={onNavigate} />
             )
           }
         </div>

@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480" role="img" aria-labelledby="title description">
+  <title id="title">Traktorgrävare som gräver en grav</title>
+  <desc id="description">En äldre traktorgrävare i profil, med stor bakhjulsaxel, fyrkantig förarhytt, frontlastare och bakre grävaggregat nedsänkt i en öppen grav.</desc>
+  <defs>
+    <style>
+      .ink { stroke: #1c252b; stroke-linecap: round; stroke-linejoin: round; }
+      .outline { stroke-width: 2.4; }
+      .detail { stroke-width: 1.25; }
+      .fine { stroke-width: .8; }
+      .paper { fill: #f2f0eb; }
+      .metal { fill: #e6e5df; }
+      .shade { fill: #c9cac4; }
+      .dark { fill: #1c252b; }
+      .clear { fill: none; }
+    </style>
+    <g id="tyre" class="ink">
+      <circle r="50" fill="#1c252b" stroke-width="1.7"/>
+      <g fill="#f2f0eb" stroke="none">
+        <path id="tread" d="M-5-50 2-50 9-43 5-40Z"/>
+        <use href="#tread" transform="rotate(22.5)"/>
+        <use href="#tread" transform="rotate(45)"/>
+        <use href="#tread" transform="rotate(67.5)"/>
+        <use href="#tread" transform="rotate(90)"/>
+        <use href="#tread" transform="rotate(112.5)"/>
+        <use href="#tread" transform="rotate(135)"/>
+        <use href="#tread" transform="rotate(157.5)"/>
+        <use href="#tread" transform="rotate(180)"/>
+        <use href="#tread" transform="rotate(202.5)"/>
+        <use href="#tread" transform="rotate(225)"/>
+        <use href="#tread" transform="rotate(247.5)"/>
+        <use href="#tread" transform="rotate(270)"/>
+        <use href="#tread" transform="rotate(292.5)"/>
+        <use href="#tread" transform="rotate(315)"/>
+        <use href="#tread" transform="rotate(337.5)"/>
+      </g>
+      <circle r="39" fill="none" stroke="#f2f0eb" stroke-width=".85" opacity=".65"/>
+      <circle r="31" class="metal" stroke-width="1.7"/>
+      <circle r="24" class="paper" stroke-width="1.15"/>
+      <circle r="10" class="shade" stroke-width="1.5"/>
+      <g fill="#1c252b" stroke="none">
+        <circle cy="-16" r="1.75"/><circle cx="13.85" cy="-8" r="1.75"/>
+        <circle cx="13.85" cy="8" r="1.75"/><circle cy="16" r="1.75"/>
+        <circle cx="-13.85" cy="8" r="1.75"/><circle cx="-13.85" cy="-8" r="1.75"/>
+      </g>
+    </g>
+    <pattern id="soil" patternUnits="userSpaceOnUse" width="11" height="11">
+      <path d="M-3 11 11-3 M8 14 14 8" stroke="#1c252b" stroke-width=".65" opacity=".32"/>
+    </pattern>
+  </defs>
+
+  <g transform="translate(0 -18)">
+  <!-- Ground plane; the open grave is shown in shallow oblique projection. -->
+  <g class="ink">
+    <path d="M40 315H61 M221 315H599" class="clear detail" opacity=".66"/>
+    <!-- A small undecorated grave marker at the head of the excavation. -->
+    <path d="M45 311V273a17 17 0 0 1 34 0v38Z" class="metal outline"/>
+    <path d="M79 273v38l7-4v-34c0-9-5-15-12-17" class="clear detail"/>
+    <path d="M40 311h44l8 6H44Z" class="paper detail"/>
+    <!-- Rectangular mouth, visible sidewalls and floor. -->
+    <path d="M64 316H207l37 61H99Z" class="dark outline"/>
+    <path d="M65 316H207v34H85Z" fill="#aaa9a1" stroke-width="1.25"/>
+    <path d="M207 316l37 61-23-8-14-19Z" fill="#747a77" stroke-width="1.25"/>
+    <path d="M65 316l34 61 14-8-28-19Z" fill="#c6c6bd" stroke-width="1.15"/>
+    <path d="M85 350h122l14 19H113Z" fill="#535c5b" stroke-width="1.2"/>
+    <path d="M65 316H207v34H85Z" fill="url(#soil)" stroke="none"/>
+    <path d="M207 316l37 61-23-8-14-19Z" fill="url(#soil)" stroke="none"/>
+    <path d="M65 316l34 61 14-8-28-19Z" fill="url(#soil)" stroke="none"/>
+    <path d="M64 316H207l37 61H99Z" class="clear outline"/>
+    <path d="M81 384h33m111 0h26 M256 370l17 0" class="clear fine" opacity=".52"/>
+  </g>
+
+  <!-- Rear excavating mechanism. -->
+  <g class="ink">
+    <!-- Backhoe mounting frame and deployed outrigger. -->
+    <path d="M278 221 255 227 247 262 267 278 285 261Z" class="metal outline"/>
+    <path d="M263 250 251 294 244 307 232 307 232 315H264v-7l10-53Z" class="shade outline"/>
+    <path d="M260 262 249 304" class="clear detail"/>
+    <!-- Main boom, broad at its foot and tapered at elbow. -->
+    <path d="M264 243 247 233 187 179 178 164 161 173 174 205 238 251 254 259Z" class="metal outline"/>
+    <path d="M174 181 190 195 248 242" class="clear detail"/>
+    <!-- Dipper, reaching into grave. -->
+    <path d="M161 175 178 181 165 226 142 339 126 335 146 228 152 188Z" class="metal outline"/>
+    <path d="M159 199 150 243 132 327" class="clear detail"/>
+    <!-- Main boom cylinder, barrel and exposed rod. -->
+    <path d="M252 247 211 213" class="clear" stroke-width="11"/>
+    <path d="M252 247 211 213" class="clear" stroke="#f2f0eb" stroke-width="7"/>
+    <path d="M211 213 180 190" class="clear" stroke-width="5.6"/>
+    <path d="M211 213 180 190" class="clear" stroke="#f2f0eb" stroke-width="2.7"/>
+    <!-- Stick cylinder and lines. -->
+    <path d="M190 188 176 215" class="clear" stroke-width="8.5"/>
+    <path d="M190 188 176 215" class="clear" stroke="#f2f0eb" stroke-width="5.1"/>
+    <path d="M176 215 160 253" class="clear" stroke-width="4.3"/>
+    <path d="M176 215 160 253" class="clear" stroke="#f2f0eb" stroke-width="2"/>
+    <path d="M258 227Q233 204 205 189L182 171Q170 153 162 169L153 198" class="clear detail"/>
+    <path d="M159 255 146 303" class="clear" stroke-width="6.8"/>
+    <path d="M159 255 146 303" class="clear" stroke="#f2f0eb" stroke-width="3.7"/>
+    <path d="M146 303 140 324" class="clear" stroke-width="3.9"/>
+    <path d="M140 324l9 12-10 11-12-12Z" class="metal detail"/>
+    <!-- Curled digging bucket: teeth point into the exposed grave floor. -->
+    <path d="M127 330 144 337 158 348 156 358 146 366 121 366 108 360 112 355 122 355 126 350 115 343Z" class="shade outline"/>
+    <path d="M144 338Q155 348 147 359L133 362H119 M121 366l-9-5 M138 366l-5-4" class="clear detail"/>
+    <path d="M102 351l4-3m50 18 5-4m6-4 4 2" class="clear detail"/>
+    <g class="paper" stroke-width="1.5">
+      <circle cx="169" cy="176" r="4.5"/><circle cx="254" cy="247" r="4.5"/>
+      <circle cx="133" cy="336" r="3.6"/><circle cx="146" cy="303" r="2.5"/>
+    </g>
+  </g>
+
+  <!-- Older agricultural tractor chassis, hood and square cab. -->
+  <g class="ink">
+    <path d="M270 243h190l27 21v19H278l-12-19Z" class="metal outline"/>
+    <path d="M300 255h151v13H300Z" class="shade detail"/>
+    <path d="M362 272h52v10h-52Z" class="paper detail"/>
+    <!-- Rear mudguard with the characteristic flat upper lip. -->
+    <path d="M271 264v-16l16-11h62l18 11 8 15-12 5-12-13h-60l-10 13Z" class="paper outline"/>
+    <!-- Cab lower metalwork and access step. -->
+    <path d="M284 143h94l19 90-7 18H280Z" class="metal outline"/>
+    <path d="M282 225h110v16H282Z" class="metal detail"/>
+    <path d="M361 241h26v29h-10v-21h-16Z" class="paper detail"/>
+    <path d="M361 270h29v5h-29Z" class="paper detail"/>
+    <!-- Glazing, divided by thin metal pillars. -->
+    <path d="M291 148h32v61h-35Z" class="paper detail"/>
+    <path d="M330 148h43l13 61h-56Z" class="paper detail"/>
+    <path d="M292 216h25v21h-27Z" class="paper detail"/>
+    <path d="M329 216h54v24h-54Z" class="metal detail"/>
+    <path d="M325 143v97 M383 170l10 46" class="clear detail"/>
+    <!-- Seat and steering wheel, as seen through side glass. -->
+    <path d="M311 182l5 22h23m-18 2v3m29-11 13-16m-17 1 15 9" class="clear detail"/>
+    <path d="M348 215h11" class="clear detail"/>
+    <!-- Straight roof cap, old-style cabin lights, rearview mirror. -->
+    <path d="M278 134h101l12 8v4H276v-7Z" class="paper outline"/>
+    <path d="M282 137h94" class="clear detail"/>
+    <path d="M278 146h-9v8h9 M384 153l13 5v13" class="clear detail"/>
+    <rect x="393" y="168" width="8" height="17" rx="1.2" class="metal detail"/>
+    <!-- Engine hood, side panel, radiator grille and exhaust. -->
+    <path d="M389 204h71l17 9v43h-81l-6-13Z" class="metal outline"/>
+    <path d="M394 209h65l13 7" class="clear detail"/>
+    <path d="M397 222h60v25h-60Z" class="paper detail"/>
+    <path d="M404 228h25m-25 4h25m-25 4h25m-25 4h25" class="clear fine"/>
+    <path d="M460 217h12v33h-12Z" class="shade detail"/>
+    <path d="M464 222v23m4-23v23" class="clear fine"/>
+    <path d="M411 204v-30h6v30Z" class="shade detail"/>
+    <path d="M410 174v-4h10" class="clear detail"/>
+    <path d="M449 204v-12h5v12" class="clear detail"/>
+    <path d="M444 192h15" class="clear detail"/>
+    <use href="#tyre" transform="translate(322 268) scale(.93)"/>
+    <use href="#tyre" transform="translate(455 281) scale(.66)"/>
+    <!-- Raised frame on forward end of tractor. -->
+    <path d="M393 222h14l4 44-13 9-9-11Z" class="metal outline"/>
+    <path d="M397 229h5v30h-5Z" class="paper detail"/>
+  </g>
+
+  <!-- Front loader: lowered, unloaded shovel with articulated lift and tilt linkage. -->
+  <g class="ink">
+    <path d="M405 215 464 223 531 289 524 303 460 255 410 242Z" class="metal outline"/>
+    <path d="M413 226 463 234 519 289" class="clear detail"/>
+    <path d="M411 257 466 231" class="clear" stroke-width="10"/>
+    <path d="M411 257 466 231" class="clear" stroke="#f2f0eb" stroke-width="6"/>
+    <path d="M450 239 471 229" class="clear" stroke-width="4.8"/>
+    <path d="M450 239 471 229" class="clear" stroke="#f2f0eb" stroke-width="2.3"/>
+    <path d="M467 239 499 257 510 289" class="clear" stroke-width="5.7"/>
+    <path d="M467 239 499 257 510 289" class="clear" stroke="#f2f0eb" stroke-width="2.8"/>
+    <path d="M511 280 537 285 543 301 524 307 518 299Z" class="shade outline"/>
+    <!-- Front shovel. -->
+    <path d="M538 284 546 282 561 300 592 310 594 315H534l-8-11Z" class="shade outline"/>
+    <path d="M546 282 552 275 567 292 594 310 561 300Z" class="metal outline"/>
+    <path d="M546 282 561 300 534 308 M534 310h58" class="clear detail"/>
+    <g class="paper" stroke-width="1.4">
+      <circle cx="407" cy="225" r="4.2"/>
+      <circle cx="467" cy="233" r="4"/>
+      <circle cx="525" cy="295" r="3.5"/>
+      <circle cx="541" cy="294" r="3.1"/>
+      <circle cx="412" cy="257" r="3"/>
+    </g>
+  </g>
+
+  <!-- A few restrained soil marks alongside the grave. -->
+  <g class="ink clear fine" opacity=".65">
+    <path d="M212 308q8-11 16-8 9-12 19-4 7-5 14 5"/>
+    <path d="M221 303l4 2m9-5 5 1m11 1 4 2"/>
+    <path d="M110 310l6-3m12 4 4-2m62 1 5-3"/>
+  </g>
+  </g>
+</svg>

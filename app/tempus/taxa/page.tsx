@@ -4,14 +4,17 @@ import { Drawer } from "@/app/components/ui/Drawer"
 import SpeciesCategoryForm from "./species-category-form"
 import { getTempusSpeciesCategoriesAll } from "@/app/lib/dal/tempus/species"
 import { Card } from "@/app/components/ui/Card"
+import { getCurrentUser } from "@/app/lib/dal/auth"
+import { JsonLd, webPage } from "@/app/components/ui/JsonLd"
 
 export const metadata: Metadata = {
   title: "Taxonomier | Tempus",
   description: "Alla artkategorier i Tempus, från fåglar till kärlväxter, med antal arter i varje.",
+  alternates: { canonical: "/taxa" },
 }
 
 const Page = async () => {
-  const categories = await getTempusSpeciesCategoriesAll()
+  const [categories, user] = await Promise.all([getTempusSpeciesCategoriesAll(), getCurrentUser()])
   const isPrimaryCategory = (category: (typeof categories)[number]) =>
     category.is_primary
   const primaryCategories = categories
@@ -29,13 +32,24 @@ const Page = async () => {
 
   return (
     <div className="container mx-auto flex flex-col gap-6 py-5">
+      <JsonLd
+        data={webPage({
+          type: "CollectionPage",
+          app: "tempus",
+          path: "/taxa",
+          name: "Taxonomier",
+          description: "Alla artkategorier i Tempus, från fåglar till kärlväxter, med antal arter i varje.",
+        })}
+      />
       <div className="flex w-full flex-col items-center justify-between gap-4 md:flex-row">
         <h1 className="font-display text-3xl font-semibold tracking-tight md:mt-5">Taxonomier</h1>
-        <div>
-          <Drawer trigger="Skapa kategori" triggerVariant={'paper-bordered'} triggerSize="md">
-            <SpeciesCategoryForm />
-          </Drawer>
-        </div>
+        {user && (
+          <div>
+            <Drawer trigger="Skapa kategori" triggerVariant={'paper-bordered'} triggerSize="md">
+              <SpeciesCategoryForm />
+            </Drawer>
+          </div>
+        )}
       </div>
 
       <section className="flex flex-col gap-4">

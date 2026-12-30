@@ -31,7 +31,7 @@ const syntaxRule = (...omit) => [
     .map(([, rule]) => rule),
 ];
 
-const APPS = ["apsis", "caelus", "flux", "konto", "opus", "tempus", "verso"];
+const APPS = ["apsis", "caelus", "flux", "konto", "opus", "sigishund", "tempus", "verso"];
 const TESTS = ["**/*.test.ts", "**/*.test.tsx"];
 
 const eslintConfig = defineConfig([

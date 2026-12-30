@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { cookies } from "next/headers"
+import { JsonLd, webApplication } from "@/app/components/ui/JsonLd"
 import { TEMPUS_ALL_SWEDEN, TEMPUS_GEO_AREA_COOKIE } from "@/app/lib/config"
 import { getCurrentUser } from "@/app/lib/dal/auth"
 import { getTempusGeoAreas } from "@/app/lib/dal/tempus/geo"
@@ -19,6 +20,7 @@ import { yearBannerYear } from "./home/year-banner"
 export const metadata: Metadata = {
   title: "Tempus | Origo",
   description: "Säsongsöversikt och ruttplanering.",
+  alternates: { canonical: "/" },
 }
 
 const OBSERVATIONS_PAGE_SIZE = 8
@@ -81,6 +83,7 @@ export default async function TempusPage({
 
   return (
     <OverviewProvider geoAreaId={geoAreaId} isGuest={isGuest} seed={seed}>
+      <JsonLd data={webApplication("tempus")} />
       <HomeView
         areaName={geoArea?.name ?? "Hela Sverige"}
         position={areaPosition(geoArea?.geometry ?? null)}

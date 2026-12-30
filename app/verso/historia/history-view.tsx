@@ -87,6 +87,9 @@ export default function HistoryView({
           <LinkButton href="/historia/personer" variant="secondary" size="sm" className="no-underline">
             Personer ({people.length})
           </LinkButton>
+          <LinkButton href="/historia/karta" variant="secondary" size="sm" className="no-underline">
+            Karta
+          </LinkButton>
           <div ref={uploadMenu.ref} className="relative">
             <Button type="button" variant="secondary" size="sm" onClick={() => uploadMenu.setOpen((open) => !open)}>
               Filer och album

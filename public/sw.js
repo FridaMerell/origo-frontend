@@ -39,6 +39,13 @@ self.addEventListener("notificationclick", (event) => {
 
   event.waitUntil(
     (async () => {
+      // A window can only be navigated within its own origin, so a link to
+      // another app or site always opens on its own.
+      if (new URL(targetUrl, self.location.origin).origin !== self.location.origin) {
+        await self.clients.openWindow(targetUrl);
+        return;
+      }
+
       const clientList = await self.clients.matchAll({
         type: "window",
         includeUncontrolled: true,

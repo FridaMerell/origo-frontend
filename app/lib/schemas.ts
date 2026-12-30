@@ -23,6 +23,50 @@ export const residentialHeatingFormSchema = z.object({
 })
 export type ResidentialHeatingFormValues = z.infer<typeof residentialHeatingFormSchema>
 
+/** Modules a house can turn on; each matches an entry in `House.modules`. */
+export const HOUSE_MODULES = ["bookings", "weather", "residential_heating"] as const
+export type HouseModule = (typeof HOUSE_MODULES)[number]
+
+/** Reads a typed coordinate, accepting a decimal comma; null when empty or not a number. */
+export function parseCoordinate(value: string | undefined): number | null {
+  const trimmed = value?.trim().replace(",", ".") ?? ""
+  if (!trimmed) return null
+  const number = Number(trimmed)
+  return Number.isFinite(number) ? number : null
+}
+
+const coordinate = (limit: number, message: string) =>
+  z
+    .string()
+    .optional()
+    .refine((value) => {
+      if (!value?.trim()) return true
+      const number = parseCoordinate(value)
+      return number !== null && Math.abs(number) <= limit
+    }, message)
+
+/** House fields without cross-field rules, so PATCH can validate only the fields sent. */
+export const houseFieldsSchema = z.object({
+  name: z.string().trim().min(1, "Namn krävs."),
+  address: z.string().optional(),
+  lat: coordinate(90, "Ange en latitud mellan -90 och 90."),
+  lng: coordinate(180, "Ange en longitud mellan -180 och 180."),
+  modules: z.array(z.enum(HOUSE_MODULES)),
+})
+
+export const houseFormSchema = houseFieldsSchema.superRefine((data, context) => {
+  const hasLat = Boolean(data.lat?.trim())
+  const hasLng = Boolean(data.lng?.trim())
+  if (hasLat !== hasLng) {
+    context.addIssue({
+      code: "custom",
+      path: [hasLat ? "lng" : "lat"],
+      message: "Ange både latitud och longitud, eller ingen av dem.",
+    })
+  }
+})
+export type HouseFormValues = z.infer<typeof houseFieldsSchema>
+
 export const fireplaceHeatingFormSchema = z.object({
   start_time: z
     .string()
@@ -239,6 +283,20 @@ export type ProjectInvitationValues = z.infer<typeof projectInvitationSchema>
 // Targetless invitation — grants only an Origo account, no house or project.
 export const accountInvitationSchema = houseInvitationSchema
 export type AccountInvitationValues = z.infer<typeof accountInvitationSchema>
+
+// An announcement to every active user, written by a superuser.
+export const announcementFormSchema = z.object({
+  domain: z.string().min(1, "Välj avsändare."),
+  title: z.string().trim().min(1, "Rubrik krävs.").max(100, "Högst 100 tecken."),
+  text: z.string().trim().min(1, "Text krävs."),
+  url: z
+    .string()
+    .trim()
+    .max(500, "Högst 500 tecken.")
+    .refine((value) => !value || /^https?:\/\/\S+$/.test(value), "Ange hela adressen, med https://."),
+  send_email: z.boolean(),
+})
+export type AnnouncementFormValues = z.infer<typeof announcementFormSchema>
 
 export const redeemSignupSchema = z.object({
   token: z.string().trim().min(1, "Token saknas."),

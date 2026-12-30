@@ -7,6 +7,7 @@ import { Card } from "@/app/components/ui/Card"
 import { Button } from "@/app/components/ui/Button"
 import { Tabs, type TabItem } from "@/app/components/ui/Tabs"
 import { BackLink } from "@/app/verso/ui/DetailPage"
+import { Fact } from "@/app/verso/ui/Fact"
 import { PageHeader } from "@/app/verso/ui/PageHeader"
 import { PersonForm, lifespan } from "@/app/verso/historia/person-form"
 import { PersonRelations, familyOf } from "@/app/verso/historia/person-relations"
@@ -47,16 +48,6 @@ function Avatar({ name, photo, size }: { name: string; photo?: Photo | null; siz
     >
       {initials(name)}
     </span>
-  )
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  if (!children) return null
-  return (
-    <div className="flex flex-col">
-      <dt className="text-xs font-semibold text-text-faint">{label}</dt>
-      <dd className="m-0 text-sm text-text">{children}</dd>
-    </div>
   )
 }
 

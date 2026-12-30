@@ -651,6 +651,8 @@ export type ReadingUnit = {
   position: number;
   label: string;
   content: string;
+  /** False when the sentence continues the paragraph of the unit before it. */
+  starts_paragraph: boolean;
   annotations: ReadingAnnotation[];
   /** Known words in the text outside the annotations; empty outside the alignment matrix. */
   glosses: ReadingGloss[];

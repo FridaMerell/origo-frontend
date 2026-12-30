@@ -23,7 +23,10 @@ export default function ModeSheet({
   map,
   basic,
   updated,
+  advanced = true,
 }: {
+  /** Fliken Avancerat; den läser artfakta och inspelningar, som kräver inloggning. */
+  advanced?: boolean
   taxonId: string
   name: string
   follow: ReactNode
@@ -123,7 +126,7 @@ export default function ModeSheet({
               {scientificName ? <p className="break-words text-xs italic text-text-muted sm:text-sm">{scientificName}</p> : null}
               <a href={artfaktaHref} target="_blank" rel="noreferrer" className="hidden text-xs italic text-accent underline decoration-accent/40 underline-offset-4 transition-colors duration-150 hover:text-accent-hover sm:inline">Artfakta ↗</a>
             </div>
-            <div role="tablist" aria-label="Visningsläge" className="ml-auto flex gap-4 text-xs italic sm:gap-5 sm:text-sm">
+            <div role="tablist" aria-label="Visningsläge" hidden={!advanced} className="ml-auto flex gap-4 text-xs italic sm:gap-5 sm:text-sm">
               {MODES.map(([value, label]) => (
                 <button
                   key={value}

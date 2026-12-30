@@ -1,5 +1,36 @@
 import type { GlyphAssetKind } from "@/app/tempus/ui/geo-map-canvas/glyph-assets"
 import jordebokReference from "@/app/tempus/ui/geo-map/assets/jordebok-reference.png"
+import coniferDetail01 from "./assets/conifer-detail-01.png"
+import coniferDetail02 from "./assets/conifer-detail-02.png"
+import coniferDetail03 from "./assets/conifer-detail-03.png"
+import coniferDetail4 from "./assets/conifer-detail-4.png"
+import coniferDetail5 from "./assets/conifer-detail-5.png"
+import coniferDetail6 from "./assets/conifer-detail-6.png"
+import coniferDetail7 from "./assets/conifer-detail-7.png"
+import coniferDetail8 from "./assets/conifer-detail-8.png"
+import deciduousDetail01 from "./assets/deciduous-detail-01.png"
+import deciduousDetail02 from "./assets/deciduous-detail-02.png"
+import deciduousDetail03 from "./assets/deciduous-detail-03.png"
+import deciduousDetail04 from "./assets/deciduous-detail-04.png"
+import deciduousDetail05 from "./assets/deciduous-detail-05.png"
+import deciduousDetail06 from "./assets/deciduous-detail-06.png"
+import fieldDetail01 from "./assets/field-detail-01.png"
+import fieldDetail02 from "./assets/field-detail-02.png"
+import fieldDetail03 from "./assets/field-detail-03.png"
+import fieldDetail04 from "./assets/field-detail-04.png"
+import fieldOverview01 from "./assets/field-overview-01.png"
+import fieldOverview02 from "./assets/field-overview-02.png"
+import generalDetail01 from "./assets/general-detail-01.png"
+import meadowDetail01 from "./assets/meadow-detail-01.png"
+import meadowDetail02 from "./assets/meadow-detail-02.png"
+import meadowDetail03 from "./assets/meadow-detail-03.png"
+import openOverview01 from "./assets/open-overview-01.png"
+import openDetail03 from "./assets/open-detail-03.png"
+import openDetail04 from "./assets/open-detail-04.png"
+import openDetail05 from "./assets/open-detail-05.png"
+import openDetail06 from "./assets/open-detail-06.png"
+import openDetail07 from "./assets/open-detail-07.png"
+import openDetail08 from "./assets/open-detail-08.png"
 
 type SourceCrop = { x: number; y: number; width: number; height: number }
 
@@ -24,13 +55,45 @@ export type RasterSet = {
 const sourceSprite = (src: string, crop: SourceCrop): RasterSprite => ({ src, width: crop.width, height: crop.height, crop })
 const sprite = (crop: SourceCrop): RasterSprite => sourceSprite(jordebokReference.src, crop)
 const transparentSprite = (src: string, width: number, height: number): RasterSprite => ({ src, width, height, crop: { x: 0, y: 0, width, height }, preserveAlpha: true })
-// Every PNG in ./assets/, picked up by the glob — dropping a new file in is
-// enough. No `query: "?url"`: that is Vite's syntax, and in the deployed build
-// it left every entry unusable, so every set fell back to the legend crops.
-// Without it each value is the same StaticImageData ({ src }) a plain
-// `import x from "./x.png"` gives, like jordebokReference above.
-const localPngFiles = import.meta.glob<{ src: string }>("./assets/*.png", { eager: true, import: "default" })
-const localPngNames = Object.keys(localPngFiles).map((path) => path.slice("./assets/".length))
+// Every PNG in ./assets/ as a plain static import, the way jordebokReference
+// is loaded above. `import.meta.glob` is Vite syntax that Next does not
+// support: it worked in `next dev` but came out empty in the production
+// build, so live fell back to the legend crops everywhere. A new file in
+// ./assets/ needs its own line here.
+const localPngFiles: Record<string, { src: string }> = {
+  "conifer-detail-01.png": coniferDetail01,
+  "conifer-detail-02.png": coniferDetail02,
+  "conifer-detail-03.png": coniferDetail03,
+  "conifer-detail-4.png": coniferDetail4,
+  "conifer-detail-5.png": coniferDetail5,
+  "conifer-detail-6.png": coniferDetail6,
+  "conifer-detail-7.png": coniferDetail7,
+  "conifer-detail-8.png": coniferDetail8,
+  "deciduous-detail-01.png": deciduousDetail01,
+  "deciduous-detail-02.png": deciduousDetail02,
+  "deciduous-detail-03.png": deciduousDetail03,
+  "deciduous-detail-04.png": deciduousDetail04,
+  "deciduous-detail-05.png": deciduousDetail05,
+  "deciduous-detail-06.png": deciduousDetail06,
+  "field-detail-01.png": fieldDetail01,
+  "field-detail-02.png": fieldDetail02,
+  "field-detail-03.png": fieldDetail03,
+  "field-detail-04.png": fieldDetail04,
+  "field-overview-01.png": fieldOverview01,
+  "field-overview-02.png": fieldOverview02,
+  "general-detail-01.png": generalDetail01,
+  "meadow-detail-01.png": meadowDetail01,
+  "meadow-detail-02.png": meadowDetail02,
+  "meadow-detail-03.png": meadowDetail03,
+  "open-overview-01.png": openOverview01,
+  "open-detail-03.png": openDetail03,
+  "open-detail-04.png": openDetail04,
+  "open-detail-05.png": openDetail05,
+  "open-detail-06.png": openDetail06,
+  "open-detail-07.png": openDetail07,
+  "open-detail-08.png": openDetail08,
+}
+const localPngNames = Object.keys(localPngFiles)
 
 // A whole series by its stem: every "<stem>-<anything>.png", however many
 // files there are.
@@ -70,7 +133,7 @@ const RASTER_FILE_MANIFEST = {
 
 function registeredSprites(filenames: readonly string[], width: number, height: number, fallback: readonly RasterSprite[]) {
   const sprites = filenames.flatMap((filename) => {
-    const src = localPngFiles[`./assets/${filename}`]?.src
+    const src = localPngFiles[filename]?.src
     return src ? [transparentSprite(src, width, height)] : []
   })
   return sprites.length ? sprites : fallback

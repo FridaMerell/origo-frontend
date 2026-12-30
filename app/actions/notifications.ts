@@ -20,6 +20,7 @@ export type NotificationPreview = {
   id: string;
   title: string;
   body: string;
+  url: string;
   createdAt: string | null;
   isRead: boolean;
 };
@@ -59,6 +60,7 @@ function notificationFrom(value: unknown): NotificationPreview | null {
     id: String(id),
     title: title || firstLine || "Notifikation",
     body: title ? message : rest.join("\n").trim(),
+    url: textFrom(record, ["url"]),
     createdAt: textFrom(record, ["created_at", "createdAt", "timestamp", "created"]) || null,
     isRead: read === true,
   };
@@ -102,7 +104,7 @@ async function notificationHeaders() {
   };
 }
 
-// Each app shows only its own notifications; "" (the root domain) shows all of them.
+// Each app shows its own notifications and Origo's; "" (the root domain) shows all of them.
 function forDomain(path: string, domain: string) {
   return domain ? `${path}?domain=${encodeURIComponent(domain)}` : path;
 }

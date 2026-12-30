@@ -2,9 +2,9 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { NextResponse } from "next/server";
 import { getCurrentUser, getTempusObservationItem } from "@/app/lib/dal";
 import { getSessionCookies } from "@/app/lib/session";
-import { STORAGE_BUCKET, STORAGE_ENDPOINT, storage, storageUrlForKey } from "@/app/lib/storage";
+import { STORAGE_BUCKET, STORAGE_ENDPOINT, saveToVolume, storage, storageUrlForKey } from "@/app/lib/storage";
 
-const ALLOWED_FOLDERS = ["verso", "flux", "apsis", "opus"];
+const ALLOWED_FOLDERS = ["verso", "flux", "apsis", "opus", "sigishund"];
 
 // The browser compresses Tempus photos to at most this before uploading.
 const TEMPUS_MAX_BYTES = 3 * 1024 * 1024;
@@ -88,6 +88,10 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const uploaded = await Promise.all(files.map(async (file, index) => {
       const key = keys[index];
+      // Volymen först; R2 bara när den inte tog emot filen.
+      if (await saveToVolume(key, file)) {
+        return { url: storageUrlForKey(key), pathname: key };
+      }
       await storage.send(
         new PutObjectCommand({
           Bucket: STORAGE_BUCKET,
@@ -103,7 +107,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     // `url`/`pathname` describe the first file, for callers that send one.
     return NextResponse.json({ ...uploaded[0], files: uploaded });
   } catch (error) {
-    console.error("Upload to R2 failed:", error, "endpoint:", STORAGE_ENDPOINT, "bucket:", STORAGE_BUCKET);
+    console.error("Upload to the volume and R2 failed:", error, "endpoint:", STORAGE_ENDPOINT, "bucket:", STORAGE_BUCKET);
     return NextResponse.json(
       { error: folder === "tempus" || folder === "tempus-recordings" ? "Lagringen svarade inte. Försök igen." : (error as Error).message },
       { status: 400 }

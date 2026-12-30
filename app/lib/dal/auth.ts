@@ -11,6 +11,8 @@ export type User = {
   last_name?: string
   email?: string
   open_notifications?: number
+  // Only present on the user's own account.
+  is_superuser?: boolean
 }
 
 export const getCurrentUser = cache(async (): Promise<User | null> => {

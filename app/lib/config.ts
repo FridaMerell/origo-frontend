@@ -15,7 +15,16 @@ export function browserApiUrl(path: string): URL {
   if (url.hostname !== pageHost && pageHost.endsWith(parentHost)) url.hostname = pageHost;
   return url;
 }
-export const ORIGO_VERSION = process.env.NEXT_PUBLIC_ORIGO_VERSION ?? "0.0.1";
+// Origos publika rotadress, utan avslutande snedstreck. Apparna ligger på
+// underdomäner till den. Används för absoluta adresser i JSON-LD.
+export const SITE_URL = (process.env.NEXT_PUBLIC_ORIGO_SITE_URL ?? "http://origo.test:3000").replace(/\/+$/, "");
+// En apps publika adress: en underdomän till rotadressen, som appHref bygger dem.
+export function siteAppUrl(id: string): string {
+  const url = new URL(SITE_URL);
+  url.hostname = `${id}.${url.hostname}`;
+  return url.toString();
+}
+export const ORIGO_VERSION =process.env.NEXT_PUBLIC_ORIGO_VERSION ?? "0.0.1";
 
 // Google Maps JavaScript API key. Inlined into the client bundle at build time,
 // so restrict it by HTTP referrer in the Google Cloud console.
@@ -34,6 +43,8 @@ export const ACCOUNTS_ENDPOINTS = {
   users: "/api/accounts/users/",
   selfToken: "/api/accounts/self/token/",
   activity: "/api/accounts/activity/",
+  announcements: "/api/accounts/announcements/",
+  announcementTest: "/api/accounts/announcements/test/",
   invitations: "/api/accounts/invitations/",
   invitation: (id: string) => `/api/accounts/invitations/${encodeURIComponent(id)}/`,
   redeemInvitation: "/api/accounts/invitations/redeem/",
@@ -69,6 +80,27 @@ export const VERSO_ENDPOINTS = {
   onThisDay: "/api/verso/houses/on_this_day/",
   historyEvents: "/api/verso/history-events/",
   residentialHeating: "/api/verso/residential-heating/",
+} as const;
+
+// Appoberoende: historiska orter och kartblad (Riksarkivet) och kulturarv (K-samsök).
+export const HISTORICAL_ENDPOINTS = {
+  places: "/api/historical-maps/places/",
+  place: (id: string) => `/api/historical-maps/places/${encodeURIComponent(id)}/`,
+  sheet: (imageId: string) => `/api/historical-maps/sheets/${encodeURIComponent(imageId)}/`,
+  orthophoto: (layer: string, z: string, x: string, y: string) =>
+    `/api/historical-maps/orthophoto/${encodeURIComponent(layer)}/${z}/${x}/${y}.jpg`,
+  orthophotoLayers: "/api/historical-maps/orthophoto/layers/",
+  seriesTile: (series: string, z: string, x: string, y: string) =>
+    `/api/historical-maps/series/${encodeURIComponent(series)}/${z}/${x}/${y}.png`,
+  seriesStatus: (series: string) => `/api/historical-maps/series/${encodeURIComponent(series)}/status/`,
+  sites: "/api/heritage-sites/",
+  photos: "/api/heritage-photos/",
+  folklore: "/api/place-folklore/",
+  manors: "/api/manors/",
+  legends: "/api/legend-parishes/",
+  runeImages: (id: string, page: string) => `/api/rune-images/${encodeURIComponent(id)}/?${new URLSearchParams({ page })}`,
+  // Id:t är "lamning/<uuid>" eller "bbr/<siffror>"; snedstrecket är en del av sökvägen.
+  site: (id: string) => `/api/heritage-sites/${id.split("/").map(encodeURIComponent).join("/")}/`,
 } as const;
 
 export const FLUX_ENDPOINTS = {
@@ -144,7 +176,6 @@ export const TEMPUS_ENDPOINTS = {
   locales:"/api/tempus/locales/",
   localeLandCover: (id: number | string) => `/api/tempus/locales/${encodeURIComponent(id)}/land-cover/`,
   localeLandCoverMap: (id: number | string) => `/api/tempus/locales/${encodeURIComponent(id)}/land-cover/map/`,
-  localeLandCoverFetch: (id: number | string) => `/api/tempus/locales/${encodeURIComponent(id)}/land-cover/fetch/`,
   localeAdministrativeBoundaries: (id: number | string) => `/api/tempus/locales/${encodeURIComponent(id)}/administrative-boundaries/`,
   speciesFollow: "/api/tempus/species-follows/",
   speciesFollowsMine: "/api/tempus/species-follows/my_follows/",

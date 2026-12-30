@@ -17,7 +17,8 @@ export async function proxy(request: NextRequest) {
   // account), "about" and privacy. Root host only; on a tenant host they are
   // rewritten like any other path and hit the tenant's not-found page.
   const isOrigoPublicPage =
-    tenant === null && (pathname === "/join" || pathname === "/om" || pathname === "/integritet");
+    tenant === null &&
+    (pathname === "/join" || pathname === "/om" || pathname.startsWith("/om/") || pathname === "/integritet");
   // Routes a tenant has opted into serving without a session. "/login" is always
   // reachable; everything else stays gated unless the tenant lists it.
   const isPublicRoute =

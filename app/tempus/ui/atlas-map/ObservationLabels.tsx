@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import type { Map as MaplibreMap } from "maplibre-gl"
 import type { AtlasPoint } from "./LocaleAtlasMap"
-import { useMapFrame } from "./useMapFrame"
+import { useMapFrame } from "@/app/components/map/useMapFrame"
 
 type Item = { id: string; text: string; active: boolean }
 type Group = { key: string; x: number; y: number; size: number; items: Item[] }

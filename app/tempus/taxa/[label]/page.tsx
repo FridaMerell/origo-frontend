@@ -8,6 +8,8 @@ import ImportSpeciesChecklistForm from "../import-species-checklist-form"
 import AddSpeciesPanel from "../add-species-panel"
 import RebuildPhenogramsButton from "../rebuild-phenograms-button"
 import { ChevronLeft, ChevronRight } from "lucide-react"
+import { getCurrentUser } from "@/app/lib/dal/auth"
+import { JsonLd, webPage } from "@/app/components/ui/JsonLd"
 
 export async function generateMetadata({ params }: { params: Promise<{ label: string }> }): Promise<Metadata> {
   const { label } = await params
@@ -17,6 +19,8 @@ export async function generateMetadata({ params }: { params: Promise<{ label: st
     description: category
       ? `Alla arter i kategorin ${category.label} i Tempus, med svenskt och vetenskapligt namn.`
       : "En artkategori i Tempus.",
+    // Sökning och sidnummer ligger i adressen men är samma kategorisida.
+    alternates: { canonical: `/taxa/${label}` },
   }
 }
 
@@ -37,7 +41,9 @@ const Page = async ({ params, searchParams }: {
   const search = typeof s === "string" && s.trim() ? s.trim() : undefined
   const page = typeof p === "string" && parseInt(p) > 0 ? parseInt(p) : 1
 
-  const category = await getTempusSpeciesCategoryByTaxonId(label)
+  const [category, user] = await Promise.all([getTempusSpeciesCategoryByTaxonId(label), getCurrentUser()])
+  // Utloggad visas bara listan: inga följningar, importer eller ändringar.
+  const isGuest = !user
   const { results: species, count, next, previous, pageSize = 25 } = await getTempusSpeciesPageByCategory(label, {
     search,
     page,
@@ -59,10 +65,20 @@ const Page = async ({ params, searchParams }: {
 
   return (
     <div className="container py-5 mx-auto flex flex-col gap-5">
+      <JsonLd
+        data={webPage({
+          type: "CollectionPage",
+          app: "tempus",
+          path: `/taxa/${label}`,
+          name: category.label,
+          description: `Alla arter i kategorin ${category.label} i Tempus, med svenskt och vetenskapligt namn.`,
+          about: { "@type": "Taxon", name: category.label, identifier: `Dyntaxa ${category.taxon_id}` },
+        })}
+      />
       <div className="flex flex-wrap items-baseline justify-between gap-3 md:mt-5">
         <h1 className="font-display text-3xl font-semibold tracking-tight">{category?.label}</h1>
         <div className="flex flex-wrap items-baseline gap-4">
-          <RebuildPhenogramsButton categoryId={category.id} categoryLabel={category.label} />
+          {!isGuest && <RebuildPhenogramsButton categoryId={category.id} categoryLabel={category.label} />}
           <a
             href={`https://artfakta.se/taxa/${category.taxon_id}/information`}
             target="_blank"
@@ -76,10 +92,12 @@ const Page = async ({ params, searchParams }: {
 
       <TaxonSearch />
 
-      <ImportSpeciesChecklistForm
-        categoryId={category.id}
-        categoryLabel={category.label}
-      />
+      {!isGuest && (
+        <ImportSpeciesChecklistForm
+          categoryId={category.id}
+          categoryLabel={category.label}
+        />
+      )}
 
       <dl className="flex-col ">
         {species.length === 0 && (
@@ -99,13 +117,17 @@ const Page = async ({ params, searchParams }: {
                 </span>
               </div>
             </Link>
-            <FollowButton props={{ variant: "primary", size: 'sm' }} taxa={String(sp.dyntaxa_taxon_id)} initial={sp.is_followed} initialNotify={sp.is_notify ?? false} />
-            <CompareButton id={String(sp.dyntaxa_taxon_id)} name={sp.swedish_name} scientificName={sp.scientific_name} className="!h-[41px] !px-3 !text-sm max-sm:!px-2 max-sm:!text-xs" />
+            {!isGuest && (
+              <>
+                <FollowButton props={{ variant: "primary", size: 'sm' }} taxa={String(sp.dyntaxa_taxon_id)} initial={sp.is_followed} initialNotify={sp.is_notify ?? false} />
+                <CompareButton id={String(sp.dyntaxa_taxon_id)} name={sp.swedish_name} scientificName={sp.scientific_name} className="!h-[41px] !px-3 !text-sm max-sm:!px-2 max-sm:!text-xs" />
+              </>
+            )}
           </div>
         ))}
       </dl>
 
-      {search && (
+      {search && !isGuest && (
         <AddSpeciesPanel
           key={search}
           categoryId={category.id}

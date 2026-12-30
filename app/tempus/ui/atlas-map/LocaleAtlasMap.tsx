@@ -5,26 +5,25 @@ import turfArea from "@turf/area"
 import turfBooleanPointInPolygon from "@turf/boolean-point-in-polygon"
 import type { Geometry, MultiPolygon, Polygon } from "geojson"
 import type { TempusLocale } from "@/app/lib/dal"
-import { getLocaleLandCoverFetch, type LandCoverMapFeature, type LocaleLandCoverFetch } from "@/app/lib/land-cover"
+import type { LandCoverMapFeature } from "@/app/lib/land-cover"
 import { formatHistoricArea } from "@/app/lib/units"
-import { Compass } from "./Compass"
+import { Compass } from "@/app/components/map/Compass"
+import { ScaleBar } from "@/app/components/map/ScaleBar"
+import { ZoomControl } from "@/app/components/map/ZoomControl"
+import { boundsForGeometry, findClosestPoint, loadMaplibre, metersPerPixelAt } from "@/app/lib/map"
 import { JordebokRasterTextures, type RasterPolygonFeature } from "./JordebokRasterTextures"
 import { LayerPanel, type AtlasLayers } from "./LayerPanel"
 import { WATER_FILL_COLOR, landLabel, origoLandLabel, ORIGO_KIND_FILL, ORIGO_TEXTURE_KINDS, origoTextureKind, rasterTextureKind } from "./land-cover-kinds"
 import { LinearFeatures } from "./LinearFeatures"
 import { ObservationLabels } from "./ObservationLabels"
-import { ScaleBar } from "./ScaleBar"
 import { INVISIBLE_HIT_TESTABLE_OPACITY, atlasStyle } from "./style"
-import { ZoomControl } from "./ZoomControl"
+import { useGeodataView } from "./useGeodataView"
 
 export type AtlasPoint = { id?: string | number; coordinates: readonly [number, number]; label?: string }
 type AreaSelection = { label: string; values: ReturnType<typeof formatHistoricArea>; wetland?: string }
 const WETLAND_HIGHLIGHT_LAYER = "origo-wetland-highlight"
 const WETLAND_OUTLINE_LAYER = "origo-wetland-outline"
 const JORDEBOK_INK = "#8f3509"
-// How often to re-poll the background land-cover-fetch job while it's still
-// "missing"/"pending"/"running" (see getLocaleLandCoverFetch's own comment).
-const LAND_COVER_FETCH_POLL_MS = 4000
 // Screen-space click tolerance for selecting an observation point (see the
 // "click" handler below for why this is tested directly against `points`
 // instead of via MapLibre's own hit-testing).
@@ -35,45 +34,8 @@ const POINT_HIT_RADIUS_PX = 16
 const MIN_ZOOM_FLOOR = 3
 const MAX_ZOOM_OUT_LEVELS = 1
 
-// Stabil tom lista, så att "ingen data än" inte ger en ny array (och därmed omräkning av allt som härleds) vid varje render.
-const NO_FEATURES: readonly LandCoverMapFeature[] = []
-// Samma sak för vatten och vägar: en ny tom array vid varje rendering skulle få
-// LinearFeatures att rita om dukarna i onödan.
-const NO_LINEAR_FEATURES: readonly never[] = []
-const EARTH_CIRCUMFERENCE_M = 40_075_016.686
-const MAP_TILE_SIZE_PX = 512
-
-function boundsForGeometry(geometry: Geometry) {
-  const positions =
-    geometry.type === "Polygon" ? geometry.coordinates.flat()
-      : geometry.type === "MultiPolygon" ? geometry.coordinates.flat(2)
-        : []
-  if (positions.length === 0) return null
-  const lngs = positions.map((position) => position[0])
-  const lats = positions.map((position) => position[1])
-  return [
-    [Math.min(...lngs), Math.min(...lats)],
-    [Math.max(...lngs), Math.max(...lats)],
-  ] as [[number, number], [number, number]]
-}
-
 function isPolygonal(feature: LandCoverMapFeature) {
   return feature.geometry.type === "Polygon" || feature.geometry.type === "MultiPolygon"
-}
-
-function metersPerPixelAt(map: import("maplibre-gl").Map) {
-  return (EARTH_CIRCUMFERENCE_M * Math.cos((map.getCenter().lat * Math.PI) / 180)) / (MAP_TILE_SIZE_PX * 2 ** map.getZoom())
-}
-
-/** Närmaste observationspunkt inom klickradien, eller null. */
-function findClosestPoint(map: import("maplibre-gl").Map, points: Iterable<AtlasPoint>, click: { x: number; y: number }) {
-  let closest: { point: AtlasPoint; distance: number } | null = null
-  for (const point of points) {
-    const projected = map.project([point.coordinates[0], point.coordinates[1]])
-    const distance = Math.hypot(projected.x - click.x, projected.y - click.y)
-    if (distance <= POINT_HIT_RADIUS_PX && (!closest || distance < closest.distance)) closest = { point, distance }
-  }
-  return closest?.point ?? null
 }
 
 /**
@@ -224,18 +186,9 @@ export function LocaleAtlasMap({ locale, points, selectedPoint, onPointClick, Co
   const [area, setArea] = useState<AreaSelection | null>(null)
   const [mapReady, setMapReady] = useState(0)
   const [mapInstance, setMapInstance] = useState<import("maplibre-gl").Map | null>(null)
-  const [landCoverFetch, setLandCoverFetch] = useState<LocaleLandCoverFetch | null>(null)
-  // Distinct from `landCoverFetch.status === "failed"` (a backend-reported
-  // job failure, with its own `error` message) — this is a request-level
-  // failure (network error, or a genuine 404 on the Locale itself) hitting
-  // the endpoint at all, which the backend can't report a `status` for.
-  const [landCoverFetchRequestError, setLandCoverFetchRequestError] = useState("")
-  const rawLandCover = landCoverFetch?.status === "succeeded" ? landCoverFetch.land_cover.features : NO_FEATURES
-  const landCoverStatus = landCoverFetchRequestError
-    ? landCoverFetchRequestError
-    : !landCoverFetch || landCoverFetch.status === "succeeded" ? ""
-      : landCoverFetch.status === "failed" ? landCoverFetch.error
-        : "Hämtar marktäcke…"
+  const mapData = useGeodataView(mapInstance, mapReady)
+  const rawLandCover = mapData.landCover
+  const landCoverStatus = mapData.status
   // Adjacent Lantmäteriet parcels rarely share an exact coincident edge —
   // sub-meter gaps between independently digitized boundaries are normal —
   // which left a thin pale seam wherever two differently classified parcels
@@ -268,7 +221,7 @@ export function LocaleAtlasMap({ locale, points, selectedPoint, onPointClick, Co
   useEffect(() => {
     let disposed = false
     let map: import("maplibre-gl").Map | null = null
-    void import("maplibre-gl").then(({ Map: MaplibreMap }) => {
+    void loadMaplibre().then(({ Map: MaplibreMap }) => {
       if (disposed || !node.current) return
       map = new MaplibreMap({
         container: node.current,
@@ -308,7 +261,7 @@ export function LocaleAtlasMap({ locale, points, selectedPoint, onPointClick, Co
           if (!map) return
           // Observationspunkterna testas direkt mot skärmavstånd: stilen saknar glyphs-server,
           // så ett symbollager med text skulle aldrig ge några träffbara features (se ObservationLabels).
-          const clickedPoint = findClosestPoint(map, pointLookup.current.values(), event.point)
+          const clickedPoint = findClosestPoint(map, pointLookup.current.values(), event.point, POINT_HIT_RADIUS_PX)
           if (clickedPoint) {
             onPointClickRef.current(clickedPoint)
             return
@@ -358,64 +311,10 @@ export function LocaleAtlasMap({ locale, points, selectedPoint, onPointClick, Co
     if (map.getLayer(WETLAND_OUTLINE_LAYER)) map.setPaintProperty(WETLAND_OUTLINE_LAYER, "line-opacity", layers.wetland ? 0.85 : 0)
   }, [layers.wetland, mapReady])
 
-  // The initial fitBounds (in "load", above) fits tight to the locale's own
-  // shape so the very first paint isn't a blank, zoomed-out world view while
-  // the background fetch is still running. Once land-cover/fetch/ has
-  // actually succeeded, keep the framing on the Locale itself. The background
-  // coverage deliberately extends beyond it, but using that padded extent for
-  // fitBounds made the actual place appear unnecessarily small on first view.
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || mapReady === 0 || landCoverFetch?.status !== "succeeded") return
-    const geometry = locale.geometry as Geometry | null
-    const localeBounds = geometry ? boundsForGeometry(geometry) : null
-    const surroundingBounds = boundsForGeometry(landCoverFetch.geometry as unknown as Geometry)
-    const bounds = localeBounds ?? surroundingBounds
-    if (!bounds) return
-    // Gränsen sätts innan kameran flyttas, så att den nya passningen inte klipps
-    // mot den gamla gränsen.
-    const fitted = map.cameraForBounds(bounds, { padding: 48, maxZoom: 16 })
-    if (fitted?.zoom !== undefined) map.setMinZoom(Math.max(MIN_ZOOM_FLOOR, fitted.zoom - MAX_ZOOM_OUT_LEVELS))
-    map.fitBounds(bounds, { padding: 48, maxZoom: 16, animate: true, duration: 400 })
-  }, [locale.geometry, landCoverFetch, mapReady])
-
-  // The only land-cover call this atlas makes. Runs continuously (not
-  // gated behind a toggle — there is nothing else to fall back to now),
-  // polling per land-cover-fetch-handoff.md: every few seconds while
-  // "missing"/"pending"/"running", stopping once "succeeded" or "failed".
-  useEffect(() => {
-    const controller = new AbortController()
-    let pollTimer: number | null = null
-    const poll = () => {
-      void getLocaleLandCoverFetch(locale.id, controller.signal).then(
-        (response) => {
-          if (controller.signal.aborted) return
-          setLandCoverFetch(response)
-          setLandCoverFetchRequestError("")
-          if (response.status === "missing" || response.status === "pending" || response.status === "running") {
-            pollTimer = window.setTimeout(poll, LAND_COVER_FETCH_POLL_MS)
-          }
-        },
-        (error: unknown) => {
-          if (controller.signal.aborted) return
-          // A genuine request failure (network error, or a 404 if the
-          // Locale itself is gone) — not the backend's own reported
-          // `status: "failed"`, which already has its own `error` message
-          // shown above. Stops polling: nothing here resolves on its own
-          // without the user re-saving the Locale or reloading the page.
-          console.error(`Kunde inte hämta marktäcke för lokal ${locale.id}:`, error)
-          setLandCoverFetchRequestError("Marktäcket kunde inte hämtas just nu.")
-        },
-      )
-    }
-    poll()
-    return () => { controller.abort(); if (pollTimer !== null) window.clearTimeout(pollTimer) }
-  }, [locale.id])
-
   return <div className="relative h-full min-h-0 overflow-hidden bg-[#fbf8f0]">
     <div ref={node} className="h-full w-full" aria-label={`Karta över ${locale.name}`} />
     {mapInstance ? <JordebokRasterTextures map={mapInstance} features={rasterPolygons} /> : null}
-    {mapInstance && landCoverFetch?.status === "succeeded" ? <LinearFeatures map={mapInstance} hydrography={landCoverFetch.hydrography?.features ?? NO_LINEAR_FEATURES} roads={landCoverFetch.roads?.features ?? NO_LINEAR_FEATURES} buildings={landCoverFetch.buildings?.features ?? NO_LINEAR_FEATURES} /> : null}
+    {mapInstance ? <LinearFeatures map={mapInstance} hydrography={mapData.hydrography} roads={mapData.roads} buildings={mapData.buildings} /> : null}
     {mapInstance ? <ObservationLabels map={mapInstance} points={points} selectedPoint={selectedPoint} /> : null}
     {mapInstance ? <ZoomControl map={mapInstance} /> : null}
     <LayerPanel layers={layers} onChange={setLayers} />

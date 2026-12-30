@@ -1,4 +1,4 @@
-export type TenantId = "verso" | "flux" | "tempus" | "apsis" | "opus" | "caelus"
+export type TenantId = "verso" | "flux" | "tempus" | "apsis" | "opus" | "caelus" | "sigishund"
 
 type TenantConfig = {
   name: string
@@ -13,10 +13,11 @@ type TenantConfig = {
 export const TENANTS: Record<TenantId, TenantConfig> = {
   verso: { name: "Verso" },
   flux: { name: "Flux" },
-  tempus: { name: "Tempus", publicPaths: ["/"] },
+  tempus: { name: "Tempus", publicPaths: ["/", "/taxa", "/utforska"] },
   opus: {name: "Opus", publicPaths: ["/"]},
   apsis: { name: "Apsis", publicPaths: ["/", "/kyrka",'/wall-of-shame'] },
   caelus: { name: "Caelus", publicPaths: ["/", "/data", "/om-caelus", "/manfoto"] },
+  sigishund: { name: "Sigishund", publicPaths: ["/"] },
 }
 
 export function isPublicPath(tenant: TenantId, pathname: string): boolean {

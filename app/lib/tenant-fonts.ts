@@ -1,4 +1,13 @@
-import { Fraunces, IBM_Plex_Mono, Karla, PT_Serif, Petrona, Source_Serif_4, Space_Grotesk } from "next/font/google"
+import {
+	Fraunces,
+	IBM_Plex_Mono,
+	Karla,
+	Libre_Caslon_Text,
+	PT_Serif,
+	Petrona,
+	Source_Serif_4,
+	Space_Grotesk,
+} from "next/font/google"
 import localFont from "next/font/local"
 import type { TenantId } from "./tenant"
 
@@ -52,6 +61,13 @@ const spaceGrotesk = Space_Grotesk({
 	subsets: ["latin"],
 	display: "swap",
 })
+const caslon = Libre_Caslon_Text({
+	variable: "--font-sigishund-caslon",
+	subsets: ["latin", "latin-ext"],
+	weight: ["400", "700"],
+	display: "swap",
+	preload: false,
+})
 // Local because next/font/google fails the Turbopack build on this family.
 const cormorant = localFont({
 	variable: "--font-caelus-cormorant",
@@ -69,4 +85,5 @@ export const TENANT_FONTS: Record<TenantId, string> = {
 	apsis: `${sourceSerif.variable} ${ptSerif.variable} ${plexMono.variable}`,
 	opus: `${fraunces.variable} ${spaceGrotesk.variable}`,
 	caelus: cormorant.variable,
+	sigishund: caslon.variable,
 }

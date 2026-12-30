@@ -46,6 +46,11 @@ const TENANT_MANIFESTS: Record<TenantId, TenantManifest> = {
     background_color: "#eceae3",
     theme_color: "#1d1f33",
   },
+  sigishund: {
+    description: "Sigishund – Origo",
+    background_color: "#FFFBF1",
+    theme_color: "#2e5e2c",
+  },
 
 }
 

@@ -3,13 +3,13 @@ import { NextResponse } from "next/server";
 import { getSessionCookies } from "@/app/lib/session";
 import { STORAGE_BUCKET, storage, storageKeyFromUrl } from "@/app/lib/storage";
 
+// Läser bara R2. Webbläsaren hämtar filerna direkt från Djangos filvolym och
+// hamnar här när filen inte finns där: via Djangos redirect (?key=) eller
+// fetchStoredFile i app/lib/files.ts (?url=).
 export async function GET(request: Request): Promise<NextResponse> {
-  const url = new URL(request.url).searchParams.get("url");
-  if (!url) {
-    return NextResponse.json({ error: "No url provided" }, { status: 400 });
-  }
-
-  const key = storageKeyFromUrl(url);
+  const params = new URL(request.url).searchParams;
+  const url = params.get("url");
+  const key = params.get("key") || (url ? storageKeyFromUrl(url) : null);
   if (!key) {
     return NextResponse.json({ error: "File not found" }, { status: 404 });
   }
@@ -17,10 +17,11 @@ export async function GET(request: Request): Promise<NextResponse> {
   // Apsis posts are public; their files live under the "apsis/" key prefix
   // (see app/api/upload/route.ts) and are readable without a session. Every
   // other tenant's files stay gated behind a session.
-  const isApsisFile = key.startsWith("apsis/");
+  // Sigishunds startsida är också publik, så dess bilder under "sigishund/" läses utan session.
+  const isPublicFile = key.startsWith("apsis/") || key.startsWith("sigishund/");
 
   const { sessionId } = await getSessionCookies();
-  if (!sessionId && !isApsisFile) {
+  if (!sessionId && !isPublicFile) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

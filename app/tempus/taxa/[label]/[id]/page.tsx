@@ -17,6 +17,8 @@ import {
 import type { SwedenMapPoint } from "@/app/tempus/ui/biotope-map/SwedenMap"
 import { biotopePropsFromSpecies } from "@/app/tempus/ui/biotope-map/BiotopeMap"
 import { getTempusAllObservationsPage } from "@/app/lib/dal/tempus/observations"
+import { getCurrentUser } from "@/app/lib/dal/auth"
+import { JsonLd, webPage } from "@/app/components/ui/JsonLd"
 import { formatDateLongOrNull, formatDateNumeric } from "@/app/lib/formatters"
 import { formatUserName } from "@/app/lib/format-user-name"
 import { ChevronLeft, ChevronRight } from "lucide-react"
@@ -69,8 +71,16 @@ export async function generateMetadata({ params }: { params: Promise<{ label: st
     : ""
   return {
     title: `${name} | Arter`,
-    description: `${name}${scientific}: när arten är aktiv under året, var den förekommer, livsmiljö och dina observationer.`,
+    description: `${name}${scientific}: när arten är aktiv under året, var den förekommer och dess livsmiljö.`,
+    alternates: { canonical: canonicalPath(species) },
   }
+}
+
+// En art nås från flera listor (en kategori, översikten, de följda); alla
+// adresser pekar på samma sida, under artens första kategori.
+const canonicalPath = (species: { dyntaxa_taxon_id: number; categories: { taxon_id?: number | null }[] }) => {
+  const category = species.categories.find((speciesCategory) => speciesCategory.taxon_id)?.taxon_id
+  return category ? `/taxa/${category}/${species.dyntaxa_taxon_id}` : `/taxa/oversikt/${species.dyntaxa_taxon_id}`
 }
 
 const Page = async ({ params, searchParams }: {
@@ -82,7 +92,9 @@ const Page = async ({ params, searchParams }: {
   const observationPage = typeof p === "string" && parseInt(p) > 0 ? parseInt(p) : 1
   const routeLabel = decodeURIComponent(rawLabel)
   const fromHomeOverview = routeLabel === "foljda" || routeLabel === "oversikt"
-  const [geoAreas, cookieStore] = await Promise.all([getTempusGeoAreas(), cookies()])
+  const [geoAreas, cookieStore, user] = await Promise.all([getTempusGeoAreas(), cookies(), getCurrentUser()])
+  // Utloggad visas bara artdata: inga observationer, bilder eller följningar.
+  const isGuest = !user
   const selectedId = cookieStore.get(TEMPUS_GEO_AREA_COOKIE)?.value
   const selectedGeoArea = selectedId === TEMPUS_ALL_SWEDEN
     ? null
@@ -92,12 +104,12 @@ const Page = async ({ params, searchParams }: {
     getTempusSpeciesItem(id),
     fromHomeOverview ? Promise.resolve(null) : getTempusSpeciesCategoryItem(routeLabel),
     // `id` is the Dyntaxa taxon id, which the observation filter accepts.
-    getTempusAllObservationsPage({ species: id, page: observationPage, page_size: 10 }),
-    getTempusAllObservationsPage({ species: id, has_photos: "true", page_size: 12 }),
+    isGuest ? null : getTempusAllObservationsPage({ species: id, page: observationPage, page_size: 10 }),
+    isGuest ? null : getTempusAllObservationsPage({ species: id, has_photos: "true", page_size: 12 }),
   ])
   if (!species) notFound()
 
-  const observationPages = Math.max(1, Math.ceil(observations.count / (observations.pageSize ?? 10)))
+  const observationPages = observations ? Math.max(1, Math.ceil(observations.count / (observations.pageSize ?? 10))) : 1
   const observationHref = (targetPage: number) =>
     `${targetPage > 1 ? `?p=${targetPage}` : "?"}#observationer`
 
@@ -109,7 +121,7 @@ const Page = async ({ params, searchParams }: {
       geometry: selectedGeoArea.geometry,
     }]
     : []
-  const observationPoints: SwedenMapPoint[] = observations.results.flatMap((observation) =>
+  const observationPoints: SwedenMapPoint[] = (observations?.results ?? []).flatMap((observation) =>
     observation.location.type === "Point"
       ? [{ id: observation.id, coordinates: observation.location.coordinates }]
       : [],
@@ -204,7 +216,7 @@ const Page = async ({ params, searchParams }: {
         </div>
       </section>
 
-      {photoObservations.results.length > 0 && (
+      {photoObservations && photoObservations.results.length > 0 && (
         <section className="flex flex-col gap-3">
           <Head title="Bilder" />
           <SpeciesPhotos
@@ -216,6 +228,7 @@ const Page = async ({ params, searchParams }: {
         </section>
       )}
 
+      {observations && (
       <section id="observationer" className="flex flex-col gap-4">
         <Head title="Observationer" />
         {observations.results.length === 0 ? (
@@ -270,6 +283,7 @@ const Page = async ({ params, searchParams }: {
           </nav>
         )}
       </section>
+      )}
     </>
   )
 
@@ -292,7 +306,7 @@ const Page = async ({ params, searchParams }: {
         facts={factSheet}
         map={map}
         updated={species.synced_at ? formatDateNumeric(species.synced_at) : "aldrig"}
-        follow={
+        follow={isGuest ? null : (
           <>
           <CompareButton id={id} name={name} scientificName={showsScientific ? species.scientific_name : undefined} />
           <FollowButton
@@ -302,8 +316,25 @@ const Page = async ({ params, searchParams }: {
             props={{ className: "!h-6 !px-1.5 !text-[11px]" }}
           />
           </>
-        }
+        )}
+        advanced={!isGuest}
         basic={basic}
+      />
+      <JsonLd
+        data={webPage({
+          app: "tempus",
+          path: canonicalPath(species),
+          name,
+          description: `${name}: när arten är aktiv under året, var den förekommer och dess livsmiljö.`,
+          about: {
+            "@type": "Taxon",
+            name: species.scientific_name,
+            ...(species.swedish_name ? { alternateName: species.swedish_name } : {}),
+            taxonRank: species.taxon_rank,
+            identifier: `Dyntaxa ${species.dyntaxa_taxon_id}`,
+            sameAs: `https://artfakta.se/taxa/${species.dyntaxa_taxon_id}/information`,
+          },
+        })}
       />
     </div>
   )

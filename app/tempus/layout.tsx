@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { siteAppUrl } from "@/app/lib/config";
 import { Suspense } from "react";
 import TempusShell from "./tempus-shell";
 import { MODE_KEYS } from "@/app/components/ui/mode-keys";
@@ -8,7 +10,9 @@ import { TempusProviders } from "./_state/tempus-providers";
 import { NavProgressBar } from "@/app/lib/nav-progress";
 import { Splash } from "@/app/components/ui/Splash";
 
-export const metadata = {
+export const metadata: Metadata = {
+  // Gör sidornas relativa kanoniska adresser absoluta, på Tempus egen värd.
+  metadataBase: new URL(siteAppUrl("tempus")),
   title: "Tempus | Origo",
   description: "Säsongsöversikt och ruttplanering för naturintresserade.",
 };

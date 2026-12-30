@@ -12,7 +12,7 @@ import { getTempusRecordingsPage, type TempusRecording } from "@/app/lib/dal/tem
 import type { TempusPage } from "@/app/lib/dal/tempus/shared"
 import { getTempusSpeciesItems } from "@/app/lib/dal/tempus/species"
 import { observationFormSchema, type ObservationFormValues } from "@/app/lib/schemas"
-import { STORAGE_BUCKET, storage, storageKeyFromUrl } from "@/app/lib/storage"
+import { STORAGE_BUCKET, deleteFromVolume, storage, storageKeyFromUrl } from "@/app/lib/storage"
 
 export type RecordingResult = {
   success?: boolean
@@ -130,11 +130,17 @@ export async function deleteRecording(id: string): Promise<RecordingResult> {
 
   const key = storageKeyFromUrl(url)
   if (!key) return { deleted: true, error: "Inspelningen är borttagen, men ljudfilens adress kändes inte igen, så filen ligger kvar." }
+  // Filen ligger på volymen eller, om volymen inte tog emot den, i R2.
+  const onVolume = await deleteFromVolume(key)
+  if (onVolume === "deleted") return { success: true }
   try {
     await storage.send(new DeleteObjectCommand({ Bucket: STORAGE_BUCKET, Key: key }))
   } catch (error) {
     console.error("Deleting recording from R2 failed:", error)
     return { deleted: true, error: "Inspelningen är borttagen, men ljudfilen kunde inte tas bort från lagringen." }
+  }
+  if (onVolume === "failed") {
+    return { deleted: true, error: "Inspelningen är borttagen, men filvolymen svarade inte, så ljudfilen kan ligga kvar där." }
   }
   return { success: true }
 }

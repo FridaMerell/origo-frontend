@@ -1,6 +1,16 @@
 import { cache } from "react"
 import { ACCOUNTS_ENDPOINTS } from "@/app/lib/config"
-import { fetchList } from "@/app/lib/dal/client"
+import { fetchItem, fetchList } from "@/app/lib/dal/client"
+
+// What the announcement form needs. Only superusers can read it.
+export type AnnouncementOptions = {
+  recipient_count: number
+  senders: { value: string; label: string }[]
+}
+
+export const getAnnouncementOptions = cache(
+  (): Promise<AnnouncementOptions | null> => fetchItem(ACCOUNTS_ENDPOINTS.announcements),
+)
 
 export type InvitationTargetKind = "house" | "project" | "account"
 

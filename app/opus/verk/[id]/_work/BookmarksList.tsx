@@ -14,7 +14,7 @@ function BookmarkRows({ bookmarks }: { bookmarks: WorkBookmark[] }) {
 	const [busyId, setBusyId] = useState<WorkBookmark["id"] | null>(null)
 
 	if (items.length === 0) {
-		return <p className='text-sm text-text-muted'>Inga bokmärken än. Klicka bokmärkesikonen i indexkolumnen för en rad.</p>
+		return <p className='text-sm text-text-muted'>Inga bokmärken än. Klicka på bokmärkesikonen i läsvyn.</p>
 	}
 
 	async function handleRemove(id: WorkBookmark["id"]) {

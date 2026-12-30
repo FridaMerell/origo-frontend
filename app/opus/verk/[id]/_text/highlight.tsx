@@ -16,6 +16,7 @@ function TermCard({
 	explanation,
 	hint,
 	shift = 0,
+	above = false,
 }: {
 	text: string
 	entry: ReadingAnnotation["lexical_entry"]
@@ -24,6 +25,8 @@ function TermCard({
 	hint?: string
 	/** Hur långt rutan flyttas i sidled från ordets vänsterkant för att hållas innanför fönstret. */
 	shift?: number
+	/** Rutan ligger ovanför ordet i stället för under. */
+	above?: boolean
 }) {
 	const modernForm = entry?.inflection_data?.modern_form
 	const synonyms = (entry?.synonyms ?? []).map(synonym => synonym.text)
@@ -37,7 +40,9 @@ function TermCard({
 		<span
 			data-term-card
 			style={{ left: shift }}
-			className="pointer-events-none absolute top-full z-30 mt-2 hidden w-60 max-w-[calc(100vw-24px)] rounded-md bg-bg p-3 text-left text-[13px] font-normal text-text shadow-xl ring-1 ring-text/15 transition-opacity starting:opacity-0 group-hover/term:block group-focus-within/term:block">
+			className={`pointer-events-none absolute z-30 hidden w-60 max-w-[calc(100vw-24px)] rounded-md bg-bg p-3 text-left text-[13px] font-normal text-text shadow-xl ring-1 ring-text/15 transition-opacity starting:opacity-0 group-hover/term:block group-focus-within/term:block ${
+				above ? "bottom-full mb-2" : "top-full mt-2"
+			}`}>
 			<span className="block text-[10px] uppercase tracking-[0.2em] text-text-muted">
 				Ordlista
 			</span>
@@ -79,22 +84,28 @@ const CARD_WIDTH = 240
 
 /**
  * Ett ord med ordlisteruta. Rutan är dold (display: none) tills den visas, så att den inte gör
- * sidan bredare, och flyttas då i sidled så att den hålls innanför fönstret.
+ * sidan bredare, och flyttas då i sidled så att den hålls innanför fönstret. I boken klipps allt
+ * utanför sidan (`data-book-page`): där hålls rutan innanför den, ovanför ordet i sidans nedre halva.
  */
 function Term({ children, ...card }: { children: React.ReactNode } & React.ComponentProps<typeof TermCard>) {
 	const [shift, setShift] = React.useState(0)
+	const [above, setAbove] = React.useState(false)
 
 	function place(event: React.SyntheticEvent<HTMLSpanElement>) {
 		const word = event.currentTarget.getBoundingClientRect()
-		const viewport = document.documentElement.clientWidth
-		const width = Math.min(CARD_WIDTH, viewport - 2 * EDGE)
-		setShift(Math.max(EDGE - word.left, Math.min(0, viewport - EDGE - width - word.left)))
+		const page = event.currentTarget.closest("[data-book-page]")?.getBoundingClientRect()
+		const left = page?.left ?? EDGE
+		const right = page?.right ?? document.documentElement.clientWidth - EDGE
+		const width = Math.min(CARD_WIDTH, document.documentElement.clientWidth - 2 * EDGE)
+		setShift(Math.max(left - word.left, Math.min(0, right - width - word.left)))
+		setAbove(page !== undefined && word.top > page.top + page.height / 2)
 	}
 
 	return (
-		<span className="group/term relative inline-block" onPointerEnter={place} onFocus={place}>
+		// indent-0: ett inline-block ärver annars styckets indrag.
+		<span className="group/term relative inline-block indent-0" onPointerEnter={place} onFocus={place}>
 			{children}
-			<TermCard {...card} shift={shift} />
+			<TermCard {...card} shift={shift} above={above} />
 		</span>
 	)
 }

@@ -131,6 +131,7 @@ export default function WordPanel({
 	return (
 		<div
 			ref={panelRef}
+			data-word-panel
 			className={`fixed z-50 ${placement ? "" : "invisible"}`}
 			style={{ top: placement?.top ?? 0, left: placement?.left ?? 0 }}>
 			{dialog}

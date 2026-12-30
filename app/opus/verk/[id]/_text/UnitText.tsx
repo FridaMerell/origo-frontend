@@ -1,6 +1,6 @@
 "use client"
-import { ReadingAnnotation, ReadingGloss, ReadingUnit } from "@/app/lib/dal/opus"
-import React, { useState, useRef, useEffect, useCallback } from "react"
+import { ReadingUnit } from "@/app/lib/dal/opus"
+import React, { useState } from "react"
 import { MoreHorizontalIcon } from "lucide-react"
 import {
 	combineUnits,
@@ -14,16 +14,9 @@ import { useConfirmDialog } from "@/app/components/ui/useConfirmDialog"
 import { Button } from "@/app/components/ui/Button"
 import { TextAreaField } from "../../../forms/Fields/Fields"
 import Menu from "../_ui/Menu"
-import WordPanel from "../_word-panel/WordPanel"
-import type { Anchor } from "../_word-panel/usePanelPlacement"
-import type { PanelTarget } from "../_word-panel/word-panel"
-import { highlightContent } from "./highlight"
 import SplitPicker from "./SplitPicker"
-import { getTextOffset, trimToTokenBounds } from "./text-offsets"
 import UnitAnnotations from "./UnitAnnotations"
-
-/** Den öppna ordpanelen: vad den gäller och var i texten den hålls. */
-type OpenPanel = { target: PanelTarget; anchor: Anchor }
+import { useUnitContent } from "./useUnitContent"
 
 /**
  * Ett stycke text där man kan markera ord/fraser och skapa annotationer, och redigera,
@@ -52,119 +45,7 @@ export default function UnitText({
 	const { requestConfirm, dialog } = useConfirmDialog()
 	const [showAnnotations, setShowAnnotations] = useState(false)
 	const [splitMode, setSplitMode] = useState(false)
-	const [panel, setPanel] = useState<OpenPanel | null>(null)
-	const contentRef = useRef<HTMLDivElement>(null)
-
-	/** Öppnar panelen för en ny annotation på markeringen `range` (inom styckets text). */
-	const selectRange = useCallback(
-		(range: Range) => {
-			const container = contentRef.current
-			if (!container) return
-			const rawStart = getTextOffset(container, range.startContainer, range.startOffset)
-			const rawEnd = getTextOffset(container, range.endContainer, range.endOffset)
-			const [start, end] = trimToTokenBounds(unit.content, Math.min(rawStart, rawEnd), Math.max(rawStart, rawEnd))
-			if (start === end) {
-				setPanel(null)
-				return
-			}
-			// Markeringen ritas om som ett eget element (se highlightContent) som ersätter webbläsarens blå
-			// markering. Panelen hålls vid det elementet; det kopierade området gäller tills det har ritats.
-			const selected = range.cloneRange()
-			window.getSelection()?.removeAllRanges()
-			// Ett ord som redan är sparat som en form av ett eget ord knyts dit direkt. Läsvyns data pekar
-			// ut de kända orden i stycket, så det behövs ingen fråga till servern.
-			const known = unit.glosses.find(
-				gloss =>
-					gloss.form !== null &&
-					gloss.start_offset === start &&
-					gloss.end_offset === end &&
-					gloss.lexical_entry.can_edit,
-			)
-			setPanel({
-				target: {
-					startOffset: start,
-					endOffset: end,
-					text: unit.content.slice(start, end),
-					knownEntry: known?.lexical_entry,
-				},
-				anchor: {
-					getBoundingClientRect: () =>
-						(container.querySelector("[data-pending-mark]") ?? selected).getBoundingClientRect(),
-				},
-			})
-		},
-		[unit],
-	)
-
-	const handleMouseUp = useCallback(() => {
-		const container = contentRef.current
-		const selection = window.getSelection()
-		if (!container || !selection || selection.isCollapsed || selection.rangeCount === 0) {
-			setPanel(null)
-			return
-		}
-		const range = selection.getRangeAt(0)
-		if (!container.contains(range.commonAncestorContainer)) {
-			setPanel(null)
-			return
-		}
-		selectRange(range)
-	}, [selectRange])
-
-	// Pekskärm: markeringen görs med handtag och ger inget mouseup. Läs den när den har slutat
-	// ändras, och bara när ingen panel redan är öppen (då flyttas markeringen in i formuläret).
-	const panelOpen = useRef(false)
-	useEffect(() => {
-		panelOpen.current = panel !== null
-	}, [panel])
-	useEffect(() => {
-		if (!window.matchMedia("(pointer: coarse)").matches) return
-		let timer: number | undefined
-		const onChange = () => {
-			window.clearTimeout(timer)
-			timer = window.setTimeout(() => {
-				const container = contentRef.current
-				const selection = window.getSelection()
-				if (!container || panelOpen.current || !selection || selection.isCollapsed || selection.rangeCount === 0) return
-				const range = selection.getRangeAt(0)
-				if (container.contains(range.commonAncestorContainer)) selectRange(range)
-			}, 600)
-		}
-		document.addEventListener("selectionchange", onChange)
-		return () => {
-			window.clearTimeout(timer)
-			document.removeEventListener("selectionchange", onChange)
-		}
-	}, [selectRange])
-
-	/** Öppnar panelen för en befintlig annotation, vid ordet den gäller. */
-	function editAnnotation(annotation: ReadingAnnotation, anchor: HTMLElement) {
-		if (annotation.start_offset == null || annotation.end_offset == null) return
-		setPanel({
-			target: {
-				startOffset: annotation.start_offset,
-				endOffset: annotation.end_offset,
-				text: unit.content.slice(annotation.start_offset, annotation.end_offset),
-				annotation,
-			},
-			anchor,
-		})
-	}
-
-	/** Öppnar panelen för ett eget ord som hittats i texten. */
-	function editGloss(gloss: ReadingGloss, anchor: HTMLElement) {
-		setPanel({
-			target: {
-				startOffset: gloss.start_offset,
-				endOffset: gloss.end_offset,
-				text: unit.content.slice(gloss.start_offset, gloss.end_offset),
-				gloss,
-			},
-			anchor,
-		})
-	}
-
-	const closePanel = useCallback(() => setPanel(null), [])
+	const { contentRef, onMouseUp, content, panel, editAnnotation } = useUnitContent<HTMLDivElement>(unit, language, onChanged)
 
 	async function runUnitEdit(action: () => Promise<UnitEditResult | void>, after?: () => void) {
 		if (unitBusy) return
@@ -230,9 +111,6 @@ export default function UnitText({
 	function confirmSplit(at: number) {
 		runUnitEdit(() => splitUnit(unit.id, at), () => setSplitMode(false))
 	}
-
-	// En ny markering ritas som markerad text; en annotation eller ett känt ord har redan sin egen markering.
-	const selection = panel && !panel.target.annotation && !panel.target.gloss ? panel.target : null
 
 	return (
 		<div className='group/unit'>
@@ -305,16 +183,8 @@ export default function UnitText({
 							onConfirm={confirmSplit}
 						/>
 					) : (
-						<div ref={contentRef} onMouseUp={handleMouseUp}>
-							{highlightContent(
-								unit.content,
-								unit.annotations,
-								unit.glosses,
-								selection ? { start: selection.startOffset, end: selection.endOffset } : null,
-								editAnnotation,
-								editGloss,
-								gloss => gloss.lexical_entry.can_edit,
-							)}
+						<div ref={contentRef} onMouseUp={onMouseUp}>
+							{content}
 						</div>
 					)}
 					{!splitMode && (showAnnotations || (unitError && /annotation/i.test(unitError))) && unit.annotations.length > 0 && (
@@ -324,22 +194,7 @@ export default function UnitText({
 			)}
 			{unitError && <p className='mt-1 text-xs text-primary'>{unitError}</p>}
 
-			{panel && (
-				<WordPanel
-					// En ny markering eller ett annat ord ger en ny panel, ifylld från det ordet.
-					key={`${panel.target.startOffset}-${panel.target.endOffset}-${panel.target.annotation?.id ?? (panel.target.gloss ? "ord" : "ny")}`}
-					target={panel.target}
-					anchor={panel.anchor}
-					unitId={unit.id}
-					language={language}
-					onClose={closePanel}
-					onSaved={() => {
-						setPanel(null)
-						window.getSelection()?.removeAllRanges()
-						onChanged()
-					}}
-				/>
-			)}
+			{panel}
 		</div>
 	)
 }

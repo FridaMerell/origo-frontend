@@ -12,7 +12,8 @@ import BookmarksList from "./_work/BookmarksList"
 import AddEdition from "./_work/AddEdition"
 import DeleteWork from "./_work/DeleteWork"
 import KeepPositionToggle from "./_work/KeepPositionToggle"
-import { EDITION_COLORS, PAGE_SIZE } from "./_ui/editions"
+import BookReader from "./_book/BookReader"
+import { BOOK_CHUNK_SIZE, EDITION_COLORS, PAGE_SIZE } from "./_ui/editions"
 import { getCurrentUser } from "@/app/lib/dal"
 import { notFound } from "next/navigation"
 import { revalidatePath } from "next/cache"
@@ -59,8 +60,16 @@ export default async function WorkPage({
 	// Raderna i tabellen styrs av alignment-rutnätet (en cell eller lucka per edition och rad),
 	// inte av textenheternas position — annars hamnar editions med olika indelning fel mot varandra.
 	const alignmentSet = alignmentSets[0] ?? null
+	// Med en enda utgåva finns inget att jämföra: den läses som en bok, ett kapitel åt gången.
+	const isBook = reading.editions.length === 1
 	const matrix = alignmentSet
-		? await alignmentSetApi.matrix(alignmentSet.id, 0, PAGE_SIZE, focusUnit ? undefined : "reading", focusUnit)
+		? await alignmentSetApi.matrix(
+				alignmentSet.id,
+				0,
+				isBook ? BOOK_CHUNK_SIZE : PAGE_SIZE,
+				focusUnit ? undefined : "reading",
+				focusUnit,
+			)
 		: null
 	// Bokmärken hör till en edition (den första kolumnen, samma referens som läspositionen).
 	const referenceEditionId = matrix?.versions[0]?.text_version
@@ -105,10 +114,15 @@ export default async function WorkPage({
 		revalidatePath("/opus")
 	}
 
-	return (
-		<OpusReadingProvider readingProgress={reading} ownGlossaries={ownGlossaries}>
-			<AlignmentBootstrap workId={id} needsBootstrap={needsBootstrap} />
-			{/* Verkets titelblad: författare och år, titeln med anfang, utgåvorna, och inställningar längst ned. */}
+	const editions = reading.editions.map(edition => ({
+		id: edition.id,
+		title: edition.title,
+		language: edition.language,
+		chapters: edition.chapters.map(chapter => ({ id: chapter.id, label: chapter.label })),
+	}))
+
+	// Verkets titelblad: författare och år, titeln med anfang, utgåvorna, och inställningar längst ned.
+	const titlePage = (
 			<section className={"mb-8 rounded-xl border border-border bg-surface px-5 pt-6 pb-4 shadow-md sm:px-8 sm:pt-8"}>
 				<p className={"font-body text-xs uppercase tracking-widest text-text-muted"}>{meta.join(" · ") || " "}</p>
 				<h1
@@ -131,19 +145,31 @@ export default async function WorkPage({
 					</div>
 				</div>
 			</section>
+	)
 
-			{matrix ? (
-				<ParallelReader
+	// En utgåva utan text (eller vars läsvy inte är förberedd) visar titelbladet, där man importerar.
+	if (isBook && matrix && matrix.rows.length > 0 && !needsBootstrap) {
+		return (
+			<OpusReadingProvider readingProgress={reading} ownGlossaries={ownGlossaries}>
+				<BookReader
 					workId={work.id}
+					title={work.title}
 					initial={matrix}
 					initialBookmarks={bookmarks}
-					editions={reading.editions.map(edition => ({
-						id: edition.id,
-						title: edition.title,
-						language: edition.language,
-						chapters: edition.chapters.map(chapter => ({ id: chapter.id, label: chapter.label })),
-					}))}
+					edition={editions[0]}
+					titlePage={titlePage}
 				/>
+			</OpusReadingProvider>
+		)
+	}
+
+	return (
+		<OpusReadingProvider readingProgress={reading} ownGlossaries={ownGlossaries}>
+			<AlignmentBootstrap workId={id} needsBootstrap={needsBootstrap} />
+			{titlePage}
+
+			{matrix ? (
+				<ParallelReader workId={work.id} initial={matrix} initialBookmarks={bookmarks} editions={editions} />
 			) : reading.editions.length === 0 ? (
 				<p className={"py-10 text-text-muted"}>Verket har inga utgåvor än. Lägg till en utgåva för att börja läsa.</p>
 			) : (

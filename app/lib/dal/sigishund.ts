@@ -14,6 +14,8 @@ export type ApiPhoto = {
 	uploaded_by?: number
 	uploaded_by_name?: string
 	created_at: string
+	// Dagen bilden togs, ur filens EXIF ("2015-05-13"); null när filen inte säger det.
+	taken_on: string | null
 	last_featured_on: string | null
 }
 
@@ -43,6 +45,18 @@ export const getRandomSiggePhotos = cache(
 		const result = await fetchPage<ApiPhoto>(
 			PHOTOS,
 			{ ordning: "slump", fro: seed, page, page_size: count },
+			{ allowAnonymous: true },
+		)
+		return { photos: result.results.map(withUrls), more: result.next !== null }
+	},
+)
+
+/** En sida ur arkivet i tidsordning, äldst först och bilder utan datum sist, för tidslinjen. */
+export const getTimelineSiggePhotos = cache(
+	async (page: number, count: number): Promise<{ photos: SiggePhoto[]; more: boolean }> => {
+		const result = await fetchPage<ApiPhoto>(
+			PHOTOS,
+			{ ordning: "tid", page, page_size: count },
 			{ allowAnonymous: true },
 		)
 		return { photos: result.results.map(withUrls), more: result.next !== null }

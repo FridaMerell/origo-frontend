@@ -5,7 +5,7 @@ import { fetchOrigoApi } from "@/app/lib/api-client"
 import { firstErrorMessage } from "@/app/lib/api-errors"
 import { authedJsonHeaders } from "@/app/lib/auth-headers"
 import { volumeKeyFromUrl } from "@/app/lib/files"
-import { type ApiPhoto, getRandomSiggePhotos, SELECTION, type SiggePhoto, withUrls } from "@/app/lib/dal/sigishund"
+import { type ApiPhoto, getRandomSiggePhotos, getTimelineSiggePhotos, SELECTION, type SiggePhoto, withUrls } from "@/app/lib/dal/sigishund"
 
 const PHOTOS = "/api/sigishund/photos/"
 const NICKNAMES = "/api/sigishund/nicknames/"
@@ -33,14 +33,17 @@ async function send(path: string, method: "POST" | "DELETE", body?: unknown): Pr
 export async function createSiggePhoto(
 	url: string,
 	thumbnailUrl: string,
+	// Dagen bilden togs, ur filens EXIF ("2015-05-13"), eller null.
+	takenOn: string | null,
 ): Promise<SigishundResult & { photo?: SiggePhoto }> {
 	const path = volumeKeyFromUrl(url)
 	const thumbnail_path = volumeKeyFromUrl(thumbnailUrl)
 	if (!path || !thumbnail_path) return { ok: false, error: "Bilden hamnade inte i lagringen." }
+	const taken_on = takenOn && /^\d{4}-\d{2}-\d{2}$/.test(takenOn) ? takenOn : null
 	const response = await fetchOrigoApi(PHOTOS, {
 		method: "POST",
 		headers: await authedJsonHeaders(),
-		body: JSON.stringify({ path, thumbnail_path }),
+		body: JSON.stringify({ path, thumbnail_path, taken_on }),
 	})
 	if (!response.ok) {
 		return { ok: false, error: firstErrorMessage(await response.text().catch(() => ""), response.status) }
@@ -52,6 +55,12 @@ export async function createSiggePhoto(
 export async function loadSiggePhotos(seed: number, page: number): Promise<{ photos: SiggePhoto[]; more: boolean }> {
 	if (!Number.isInteger(seed) || seed < 0 || !Number.isInteger(page) || page < 2) return { photos: [], more: false }
 	return getRandomSiggePhotos(seed, page, SELECTION)
+}
+
+/** Nästa sida av tidslinjen, när man rullar mot slutet. Kräver ingen inloggning. */
+export async function loadTimelinePhotos(page: number): Promise<{ photos: SiggePhoto[]; more: boolean }> {
+	if (!Number.isInteger(page) || page < 2) return { photos: [], more: false }
+	return getTimelineSiggePhotos(page, SELECTION)
 }
 
 export async function deleteSiggePhoto(id: number): Promise<SigishundResult> {

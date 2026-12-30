@@ -24,6 +24,8 @@ self.addEventListener("push", (event) => {
     badge: payload.badge || "/apple-icon.png",
     tag: payload.tag || undefined,
     renotify: Boolean(payload.tag),
+    // En bild i notisen, där webbläsaren visar sådana (Chrome och Edge).
+    image: payload.image || undefined,
     data: {
       url: payload.url || "/",
       notificationId: payload.notificationId || null,

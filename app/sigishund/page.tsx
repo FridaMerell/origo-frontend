@@ -5,8 +5,11 @@ import { JsonLd, webApplication } from "@/app/components/ui/JsonLd"
 
 // Sidan är publik; bara inloggade kan lägga in bilder. Dagens bild och första sidan ur arkivet
 // fyller filerna; fröet ger varje besök sin egen ordning, och fler sidor hämtas när man rullar.
-export default async function SigishundPage() {
+export default async function SigishundPage({ searchParams }: { searchParams: Promise<{ bild?: string | string[] }> }) {
 	const seed = Math.floor(Math.random() * 1_000_000_000)
+	// ?bild=<id>, som notisen om dagens bild länkar till, öppnar den bilden stor.
+	const { bild } = await searchParams
+	const opening = typeof bild === "string" && /^\d+$/.test(bild) ? Number(bild) : null
 	const [today, first, user] = await Promise.all([
 		getPhotoOfTheDay(),
 		getRandomSiggePhotos(seed, 1, SELECTION),
@@ -21,6 +24,8 @@ export default async function SigishundPage() {
 			<Knuff
 				key={seed}
 				today={today?.photo ?? null}
+				nickname={today?.nickname ?? null}
+				opening={opening}
 				photos={first.photos}
 				seed={seed}
 				more={first.more}

@@ -1,23 +1,29 @@
 "use client"
 
-import Link from "next/link"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Drawer } from "@/app/components/ui/Drawer"
-import { logout } from "@/app/actions/auth"
-import { fetchStoredFile, fileProxyUrl } from "@/app/lib/files"
+import { fileProxyUrl } from "@/app/lib/files"
 import { uploadFiles } from "@/app/lib/upload-file"
 import type { SiggePhoto } from "@/app/lib/dal/sigishund"
 import { Lightbox } from "@/app/components/ui/Gallery"
-import { PushControls } from "@/app/components/ui/PushControls"
 import { takenCaption } from "./age"
 import { rippleMap, strike } from "./ripple"
 import { PhotoUpload, saveSiggePhoto } from "./photo-upload"
 import { loadSiggePhotos } from "./_actions"
-import { useSiggeMode } from "./sigishund-shell"
+import {
+	HANG,
+	LoadingRing,
+	MOBILE_BELOW,
+	SIDEWAYS,
+	SiggeNav,
+	WaveFilters,
+	readTakenDate,
+	serverDay,
+	validDate,
+} from "./parts"
 
 // The page is drawn in a fixed-width design space and scaled to the window's width: 1920 px wide
 // with three queues, and below MOBILE_BELOW a 390 px wide one with a single queue.
-const MOBILE_BELOW = 768
 // A knocked photo grows to this size as it is hit out towards the viewer.
 const KNOCK_SCALE = 1.15
 // Vågfiltren som bilderna turas om att använda: lika många oavsett hur många bilder som har
@@ -125,12 +131,17 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
  */
 export function Knuff({
 	today,
+	nickname,
+	opening,
 	photos,
 	seed,
 	more: moreAtStart,
 	signedIn,
 }: {
 	today: SiggePhoto | null
+	// Dagens smeknamn, bara till inloggade, och bilden som ska öppnas stor när sidan laddas.
+	nickname: string | null
+	opening: number | null
 	photos: SiggePhoto[]
 	// Besökets ordning genom arkivet, och om det finns fler sidor än den första.
 	seed: number
@@ -155,9 +166,11 @@ export function Knuff({
 	const nextPage = useRef(2)
 	const loading = useRef(false)
 	// Bilden som är öppen stor, efter sin nyckel, så att den ligger kvar om rutor sätts in under tiden.
-	const [open, setOpen] = useState<string | null>(null)
+	// Från början den bild som adressen pekar på (notisen om dagens bild), om den finns på sidan.
+	const [open, setOpen] = useState<string | null>(() =>
+		opening !== null && (today?.id === opening || photos.some(photo => photo.id === opening)) ? `p${opening}` : null,
+	)
 	const [viewport, setViewport] = useState({ width: DESKTOP.width, height: 1080 })
-	const { mode, toggle: toggleMode } = useSiggeMode()
 	const mobile = viewport.width < MOBILE_BELOW
 	const base = mobile ? MOBILE : DESKTOP
 	// Inloggade ser vem som lagt in bilden bredvid åldern, så texten får plats att bryta på en rad till.
@@ -180,21 +193,23 @@ export function Knuff({
 	// When each archive photo was taken, read from the start of its file; photos without it get no
 	// caption. A photo laid in during the visit is read from the file itself when it is dropped.
 	useEffect(() => {
-		const unread = entries.filter(entry => entry.photo && !dated.current.has(entry.key))
+		const fresh = entries.filter(entry => entry.photo && !dated.current.has(entry.key))
+		if (fresh.length === 0) return
+		fresh.forEach(entry => dated.current.add(entry.key))
+		// Servern har datumet för de flesta; bara bilder utan det läses ur filen.
+		const known = fresh.filter(entry => entry.photo!.taken_on)
+		if (known.length > 0) {
+			setTaken(prev => {
+				const next = { ...prev }
+				known.forEach(entry => (next[entry.key] = serverDay(entry.photo!.taken_on!)))
+				return next
+			})
+		}
+		const unread = fresh.filter(entry => !entry.photo!.taken_on)
 		if (unread.length === 0) return
-		unread.forEach(entry => dated.current.add(entry.key))
-		void import("exifr").then(({ default: exifr }) =>
-			Promise.all(
-				unread.map(async entry => {
-					// EXIF ligger i filens början; bara den hämtas.
-					const tags = await fetchStoredFile(entry.photo!.url, { headers: { Range: "bytes=0-65535" } })
-						.then(response => (response.ok ? response.arrayBuffer() : Promise.reject()))
-						.then(head => exifr.parse(head, ["DateTimeOriginal"]))
-						.catch(() => undefined)
-					setTaken(prev => ({ ...prev, [entry.key]: validDate(tags?.DateTimeOriginal) }))
-				}),
-			),
-		)
+		unread.forEach(entry => {
+			void readTakenDate(entry.photo!.url).then(date => setTaken(prev => ({ ...prev, [entry.key]: date })))
+		})
 	}, [entries])
 
 	// En bild är på plats: ringen slutar och bilden tonar fram. En bild ur arkivet får en våg från
@@ -225,7 +240,9 @@ export function Knuff({
 		// Användarnamnet bredvid åldern; servern skickar det bara till inloggade.
 		const date = taken[entry.key]
 		const name = entry.photo?.uploaded_by_name
-		const text = [date ? takenCaption(date) : null, name].filter(Boolean).join(" – ")
+		// Dagens bild börjar med dagens smeknamn.
+		const day = today && entry.key === `p${today.id}` ? nickname : null
+		const text = [day, date ? takenCaption(date) : null, name].filter(Boolean).join(" – ")
 		return text || null
 	}
 
@@ -373,22 +390,29 @@ export function Knuff({
 
 		// Datumet läses ur den egna filen, så att det står under rutan direkt; det hämtas inte igen
 		// från servern när bilden är sparad.
+		// Samma datum sparas med bilden, för tidslinjen.
 		fresh.forEach(({ entry }) => dated.current.add(entry.key))
-		void import("exifr").then(({ default: exifr }) =>
-			fresh.forEach(({ file, entry }) => {
-				void exifr
-					.parse(file, ["DateTimeOriginal"])
-					.catch(() => undefined)
-					.then(tags => setTaken(prev => ({ ...prev, [entry.key]: validDate(tags?.DateTimeOriginal) })))
-			}),
+		const exifr = import("exifr").then(module => module.default)
+		const days = fresh.map(({ file, entry }) =>
+			exifr
+				.then(reader => reader.parse(file, ["DateTimeOriginal"]))
+				.catch(() => undefined)
+				.then(tags => {
+					const date = validDate(tags?.DateTimeOriginal)
+					setTaken(prev => ({ ...prev, [entry.key]: date }))
+					return date
+				}),
 		)
 
 		// Varje bild laddas upp och sparas för sig, så att var och en blir klar när den är klar.
 		await Promise.all(
-			fresh.map(async ({ file, entry }) => {
+			fresh.map(async ({ file, entry }, n) => {
 				try {
-					const [uploaded] = await uploadFiles([file], "sigishund", { thumbnailOptions: {} })
-					const photo = await saveSiggePhoto(uploaded)
+					const [[uploaded], date] = await Promise.all([
+						uploadFiles([file], "sigishund", { thumbnailOptions: {} }),
+						days[n],
+					])
+					const photo = await saveSiggePhoto(uploaded, date)
 					waves.current.add(entry.key)
 					// Hann bilden komma med i en sida ur arkivet medan den sparades, står den bara här.
 					setEntries(prev =>
@@ -627,7 +651,9 @@ export function Knuff({
 							ref={img => {
 								if (!img) return
 								images.current.set(entry.key, img)
-								if (img.complete && img.naturalWidth) arrived(img, entry.key, false)
+								// Bara en gång: referensen anropas vid varje ritning, och ett anrop till setState
+								// här ritar om komponenten, även när värdet är detsamma.
+								if (img.complete && img.naturalWidth && state !== "visad") arrived(img, entry.key, false)
 							}}
 							src={src}
 							alt={pending ? "" : "Sigge"}
@@ -727,64 +753,26 @@ export function Knuff({
 						}),
 					)}
 
-					<nav aria-label="Meny">
-						<Link
-							href="/"
-							aria-label="Sigge, till startsidan"
-							className={`${HANG} absolute! left-0 flex flex-col items-center text-text ${mobile ? "w-14 pt-3" : "w-39 pt-6"}`}>
-							<span className="block aspect-[468/515] w-full bg-(image:--sigishund-logo) bg-contain bg-no-repeat" />
-							<span
-								aria-hidden="true"
-								className={`whitespace-nowrap leading-[1.5] [writing-mode:vertical-rl] ${mobile ? "mt-1.5 text-[28px]" : "mt-3 text-[64px]"}`}>
-								Sigge
-							</span>
-						</Link>
-						{/* Inset from the right edge so the sideways words are never cut by it. */}
-						<div className={`absolute flex flex-col ${mobile ? "right-3 top-3 gap-4" : "right-8 top-6 gap-8"}`}>
-							{signedIn ? (
-								<>
-									{/* Medan bilder laddas upp hänger ordet nedsänkt som vid hovring och säger hur
-									    många, så att uppladdningen syns även när rutorna inte gör det. */}
-									<UploadDrawer
-										label={
-											uploading === 0
-												? "Lägg in en bild"
-												: uploading === 1
-													? "Lägger in bilden"
-													: `Lägger in ${uploading} bilder`
-										}
-										triggerClassName={`${HANG} ${sideways} cursor-pointer ${uploading > 0 ? "top-2!" : ""}`}
-										onSelect={files => void upload(files)}
-									/>
-									<Drawer
-										trigger="Notiser"
-										triggerVariant="unstyled"
-										triggerClassName={`${HANG} ${sideways} cursor-pointer`}
-										title="Notiser">
-										<div className="flex flex-wrap gap-x-6 gap-y-3 text-[18px]">
-											<PushControls
-												item="cursor-pointer text-accent transition-colors duration-150 hover:text-accent-hover disabled:opacity-50 motion-reduce:transition-none"
-												note="w-full text-text"
-											/>
-										</div>
-									</Drawer>
-									<button
-										type="button"
-										onClick={() => void logout().then(() => window.location.reload())}
-										className={`${HANG} ${sideways} cursor-pointer`}>
-										Logga ut
-									</button>
-								</>
-							) : (
-								<Link href="/login" className={`${HANG} ${sideways}`}>
-									Logga in
-								</Link>
-							)}
-							<button type="button" onClick={toggleMode} className={`${HANG} ${sideways} cursor-pointer`}>
-								{mode === "dark" ? "Ljust" : "Mörkt"}
-							</button>
-						</div>
-					</nav>
+					<SiggeNav
+						mobile={mobile}
+						signedIn={signedIn}
+						current="start"
+						upload={
+							// Medan bilder laddas upp hänger ordet nedsänkt som vid hovring och säger hur
+							// många, så att uppladdningen syns även när rutorna inte gör det.
+							<UploadDrawer
+								label={
+									uploading === 0
+										? "Lägg in en bild"
+										: uploading === 1
+											? "Lägger in bilden"
+											: `Lägger in ${uploading} bilder`
+								}
+								triggerClassName={`${HANG} ${sideways} cursor-pointer ${uploading > 0 ? "top-2!" : ""}`}
+								onSelect={files => void upload(files)}
+							/>
+						}
+					/>
 				</div>
 				{(notice || loadError) && (
 					<div role="alert" className="absolute inset-x-0 bottom-4 px-4 text-center text-[16px] leading-[22px] text-danger">
@@ -793,64 +781,21 @@ export function Knuff({
 					</div>
 				)}
 			</div>
-			{/* One wave filter per photo: a neutral grey under the ring map, which bends the photo. */}
-			{ripple && (
-				<svg aria-hidden="true" width="0" height="0" className="absolute">
-					{[...WAVES, ...PLACE_WAVE].map(id => (
-						<filter
-							key={id}
-							id={id}
-							x="0"
-							y="0"
-							width="1"
-							height="1"
-							primitiveUnits="userSpaceOnUse"
-							colorInterpolationFilters="sRGB">
-							<feFlood floodColor="rgb(128,128,128)" result="stilla" />
-							<feImage id={`${id}-ring`} href={ripple} preserveAspectRatio="none" result="ring" />
-							<feComposite in="ring" in2="stilla" operator="over" result="karta" />
-							<feDisplacementMap
-								id={`${id}-bend`}
-								in="SourceGraphic"
-								in2="karta"
-								scale="0"
-								xChannelSelector="R"
-								yChannelSelector="G"
-							/>
-						</filter>
-					))}
-				</svg>
-			)}
+			{ripple && <WaveFilters ids={[...WAVES, ...PLACE_WAVE]} ripple={ripple} />}
 			{open !== null && gallery.some(entry => entry.key === open) && (
 				<Lightbox
 					images={gallery.map(entry => entry.photo!.url)}
 					captions={gallery.map(entry => caption(entry) ?? "")}
 					index={gallery.findIndex(entry => entry.key === open)}
-					onClose={() => setOpen(null)}
+					onClose={() => {
+						setOpen(null)
+						// Utan ?bild i adressen, så att en omladdning inte öppnar bilden igen.
+						if (window.location.search) window.history.replaceState(null, "", window.location.pathname)
+					}}
 					onNavigate={index => setOpen(gallery[index]?.key ?? null)}
 				/>
 			)}
 		</div>
-	)
-}
-
-// Ett giltigt datum ur EXIF, eller null.
-function validDate(value: unknown): Date | null {
-	return value instanceof Date && !Number.isNaN(value.getTime()) ? value : null
-}
-
-// Menu items hang from the top edge and hang 8 px lower under the pointer; the pseudo-element keeps
-// the pointer on the item across the gap the drop opens.
-const HANG =
-	"relative top-0 no-underline transition-[top] duration-150 ease-out before:absolute before:inset-x-0 before:-top-2 before:h-2 before:content-[''] hover:top-2 focus-visible:top-2 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus-ring motion-reduce:transition-none motion-reduce:hover:top-0 motion-reduce:focus-visible:top-0"
-const SIDEWAYS = "whitespace-nowrap leading-[1.6] text-accent hover:text-accent-hover [writing-mode:vertical-rl]"
-
-// Väntan: en tunn ring som växer från ramens mitt ut mot kanterna och tonar bort, om och om igen.
-function LoadingRing() {
-	return (
-		<span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center motion-reduce:hidden">
-			<span className="block aspect-square w-1/2 animate-ping rounded-full border border-accent" />
-		</span>
 	)
 }
 

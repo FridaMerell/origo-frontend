@@ -17,7 +17,7 @@ export const TENANTS: Record<TenantId, TenantConfig> = {
   opus: {name: "Opus", publicPaths: ["/"]},
   apsis: { name: "Apsis", publicPaths: ["/", "/kyrka",'/wall-of-shame'] },
   caelus: { name: "Caelus", publicPaths: ["/", "/data", "/om-caelus", "/manfoto"] },
-  sigishund: { name: "Sigishund", publicPaths: ["/"] },
+  sigishund: { name: "Sigishund", publicPaths: ["/", "/tidslinje"] },
 }
 
 export function isPublicPath(tenant: TenantId, pathname: string): boolean {

@@ -23,6 +23,15 @@ export function ageOn(day: Date): string | null {
 	return parts.filter(Boolean).join(" och ")
 }
 
+/** Åldern i hela år ("2 år"); yngre än ett år som ageOn, i månader, veckor eller dagar. */
+export function yearsOn(day: Date): string | null {
+	const age = ageOn(day)
+	if (!age) return null
+	let years = day.getFullYear() - BORN.getFullYear()
+	if (day.getMonth() < BORN.getMonth() || (day.getMonth() === BORN.getMonth() && day.getDate() < BORN.getDate())) years--
+	return years >= 1 ? plural(years, "år", "år") : age
+}
+
 /** "13 maj 2015, 2 år och 5 månader": when the photo was taken and how old he was. */
 export function takenCaption(taken: Date): string {
 	const age = ageOn(taken)

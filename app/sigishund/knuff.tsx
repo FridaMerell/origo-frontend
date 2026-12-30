@@ -8,6 +8,7 @@ import { fetchStoredFile, fileProxyUrl } from "@/app/lib/files"
 import { uploadFiles } from "@/app/lib/upload-file"
 import type { SiggePhoto } from "@/app/lib/dal/sigishund"
 import { Lightbox } from "@/app/components/ui/Gallery"
+import { PushControls } from "@/app/components/ui/PushControls"
 import { takenCaption } from "./age"
 import { rippleMap, strike } from "./ripple"
 import { PhotoUpload, saveSiggePhoto } from "./photo-upload"
@@ -743,6 +744,18 @@ export function Knuff({
 										triggerClassName={`${HANG} ${sideways} cursor-pointer ${uploading > 0 ? "top-2!" : ""}`}
 										onSelect={files => void upload(files)}
 									/>
+									<Drawer
+										trigger="Notiser"
+										triggerVariant="unstyled"
+										triggerClassName={`${HANG} ${sideways} cursor-pointer`}
+										title="Notiser">
+										<div className="flex flex-wrap gap-x-6 gap-y-3 text-[18px]">
+											<PushControls
+												item="cursor-pointer text-accent transition-colors duration-150 hover:text-accent-hover disabled:opacity-50 motion-reduce:transition-none"
+												note="w-full text-text"
+											/>
+										</div>
+									</Drawer>
 									<button
 										type="button"
 										onClick={() => void logout().then(() => window.location.reload())}

@@ -166,7 +166,7 @@ export default function HomeView({ places }: { places: Record<string, ApsisPlace
             church's own page. */}
         <Link href={`/kyrka/${post.id}`} className={`apsis-photo block ${signPrintClass}`} aria-hidden="true" tabIndex={-1}>
           {image ? (
-            <Image src={fileProxyUrl(image.url)} unoptimized alt="" width={880} height={660} sizes="(min-width: 1024px) 33vw, 100vw" className="aspect-[4/3] w-full object-cover object-[50%_70%]" />
+            <Image src={fileProxyUrl(image.url)} alt="" width={880} height={660} sizes="(min-width: 1024px) 33vw, 100vw" className="aspect-[4/3] w-full object-cover object-[50%_70%]" />
           ) : (
             <div className="aspect-[4/3] w-full border border-border bg-surface-2" />
           )}

@@ -88,8 +88,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const uploaded = await Promise.all(files.map(async (file, index) => {
       const key = keys[index];
-      // Volymen först; R2 bara när den inte tog emot filen.
-      if (await saveToVolume(key, file)) {
+      // Sigishunds filer läggs på volymen först, R2 bara när den inte tog emot
+      // filen. Alla andra appars filer läggs i R2.
+      if (folder === "sigishund" && await saveToVolume(key, file)) {
         return { url: storageUrlForKey(key), pathname: key };
       }
       await storage.send(

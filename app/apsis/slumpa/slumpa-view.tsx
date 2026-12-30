@@ -130,7 +130,6 @@ export default function SlumpaView({ places }: { places: Record<string, ApsisPla
                   <Image
                     key={previousUrl}
                     src={fileProxyUrl(previousUrl)}
-                    unoptimized
                     alt=""
                     width={1200}
                     height={900}
@@ -143,7 +142,6 @@ export default function SlumpaView({ places }: { places: Record<string, ApsisPla
                   <Image
                     key={image.url}
                     src={fileProxyUrl(image.url)}
-                    unoptimized
                     alt={name}
                     width={1200}
                     height={900}

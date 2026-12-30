@@ -3,13 +3,11 @@ import { NextResponse } from "next/server";
 import { getSessionCookies } from "@/app/lib/session";
 import { STORAGE_BUCKET, storage, storageKeyFromUrl } from "@/app/lib/storage";
 
-// Läser bara R2. Webbläsaren hämtar filerna direkt från Djangos filvolym och
-// hamnar här när filen inte finns där: via Djangos redirect (?key=) eller
-// fetchStoredFile i app/lib/files.ts (?url=).
+// Läser R2. Sigishunds filer hämtas inte här utan direkt från Djangos
+// filvolym (fileProxyUrl i app/lib/files.ts).
 export async function GET(request: Request): Promise<NextResponse> {
-  const params = new URL(request.url).searchParams;
-  const url = params.get("url");
-  const key = params.get("key") || (url ? storageKeyFromUrl(url) : null);
+  const url = new URL(request.url).searchParams.get("url");
+  const key = url ? storageKeyFromUrl(url) : null;
   if (!key) {
     return NextResponse.json({ error: "File not found" }, { status: 404 });
   }

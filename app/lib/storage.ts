@@ -45,10 +45,11 @@ export function storageKeyFromUrl(url: string): string | null {
   return decodeURIComponent(parsed.pathname.slice(prefix.length));
 }
 
-// Filerna sparas i första hand på Django-serverns volym (origo/files.py) och
-// i R2 bara när volymen inte tar emot dem. Nyckeln är densamma på båda
-// ställena, så det Django sparar (R2-adressen ovan) säger inte var filen ligger.
-// Webbläsaren läser filerna direkt från Django (fileProxyUrl i app/lib/files.ts).
+// Sigishunds filer sparas i första hand på Django-serverns volym
+// (origo/files.py) och i R2 bara när volymen inte tar emot dem. Nyckeln är
+// densamma på båda ställena, så det Django sparar (R2-adressen ovan) säger inte
+// var filen ligger. Webbläsaren läser dem direkt från Django (fileProxyUrl i
+// app/lib/files.ts).
 function volumePath(key: string): string {
   return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
@@ -73,17 +74,4 @@ export async function saveToVolume(key: string, file: File): Promise<boolean> {
     console.error("Saving to the file volume failed:", error);
   }
   return false;
-}
-
-/** Tar bort filen från volymen: "deleted", "missing" (finns inte där) eller "failed". */
-export async function deleteFromVolume(key: string): Promise<"deleted" | "missing" | "failed"> {
-  try {
-    const response = await fetchOrigoApi(volumePath(key), { method: "DELETE", headers: await volumeHeaders() });
-    if (response.status === 204) return "deleted";
-    if (response.status === 404) return "missing";
-    console.error("Deleting from the file volume failed:", response.status, await response.text().catch(() => ""));
-  } catch (error) {
-    console.error("Deleting from the file volume failed:", error);
-  }
-  return "failed";
 }

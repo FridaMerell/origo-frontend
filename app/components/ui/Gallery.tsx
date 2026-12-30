@@ -194,7 +194,6 @@ export function Gallery({ files }: { files: FileLike[] }) {
             >
               <Image
                 src={fileProxyUrl(url)}
-                unoptimized
                 alt=""
                 fill
                 sizes="(min-width: 768px) 25vw, (min-width: 640px) 33vw, 50vw"

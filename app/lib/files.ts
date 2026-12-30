@@ -39,24 +39,17 @@ function nextFileUrl(url: string): string {
 }
 
 /**
- * Adressen webbläsaren hämtar filen från: direkt från Djangos filvolym. En fil
- * som inte finns där skickar Django vidare med en redirect till Nexts
- * /api/files, som läser R2.
+ * Adressen webbläsaren hämtar filen från. Sigishunds filer hämtas direkt från
+ * Djangos filvolym; alla andra appars filer går via Nexts /api/files.
  */
 export function fileProxyUrl(url: string): string {
   const key = storageKey(url)
-  if (!key) return nextFileUrl(url)
+  if (!key?.startsWith("sigishund/")) return nextFileUrl(url)
   return new URL(`/api/files/${key.split("/").map(encodeURIComponent).join("/")}`, PUBLIC_API_BASE_URL).toString()
 }
 
-/**
- * Hämtar filen med fetch: från volymen med sessionens cookie, och när Django
- * svarar med redirect (filen ligger i R2) från Nexts /api/files. En redirect
- * mellan två origins kan inte följas av fetch med cookies, så den tas här.
- */
+/** Hämtar filen med fetch; från volymen med sessionens cookie. */
 export async function fetchStoredFile(url: string, init: RequestInit = {}): Promise<Response> {
-  const direct = fileProxyUrl(url)
-  if (direct.startsWith("/")) return fetch(direct, init)
-  const response = await fetch(direct, { ...init, credentials: "include", redirect: "manual" })
-  return response.type === "opaqueredirect" ? fetch(nextFileUrl(url), init) : response
+  const source = fileProxyUrl(url)
+  return source.startsWith("/") ? fetch(source, init) : fetch(source, { ...init, credentials: "include" })
 }

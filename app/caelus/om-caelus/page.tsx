@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import { TENANTS } from "@/app/lib/tenant"
+import { JsonLd, webApplication, webPage } from "@/app/components/ui/JsonLd"
 
 export const metadata: Metadata = {
 	title: `Om | ${TENANTS.caelus.name}`,
@@ -113,6 +114,16 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export default function CaelusAboutPage() {
 	return (
 		<main className='px-6 pb-12 pt-16 sm:px-12'>
+			<JsonLd
+				data={webPage({
+					type: "AboutPage",
+					app: "caelus",
+					path: "/om-caelus",
+					name: "Om Caelus",
+					description: "Källor till Caelus.",
+					about: webApplication("caelus"),
+				})}
+			/>
 			<div className='mx-auto flex max-w-2xl flex-col gap-8'>
 				<h1 className='font-display text-3xl font-medium italic text-text'>Om Caelus</h1>
 				{SECTIONS.map(section => (

@@ -1,6 +1,4 @@
 import { S3Client } from "@aws-sdk/client-s3";
-import { buildCookieHeader, fetchOrigoApi } from "@/app/lib/api-client";
-import { getSessionCookies } from "@/app/lib/session";
 
 // Cloudflare R2 through its S3-compatible API. The bucket is private; its
 // files are only reachable through /api/files.
@@ -43,35 +41,4 @@ export function storageKeyFromUrl(url: string): string | null {
   const prefix = `/${STORAGE_BUCKET}/`;
   if (parsed.origin !== STORAGE_ENDPOINT || !parsed.pathname.startsWith(prefix)) return null;
   return decodeURIComponent(parsed.pathname.slice(prefix.length));
-}
-
-// Sigishunds filer sparas i första hand på Django-serverns volym
-// (origo/files.py) och i R2 bara när volymen inte tar emot dem. Nyckeln är
-// densamma på båda ställena, så det Django sparar (R2-adressen ovan) säger inte
-// var filen ligger. Webbläsaren läser dem direkt från Django (fileProxyUrl i
-// app/lib/files.ts).
-function volumePath(key: string): string {
-  return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`;
-}
-
-async function volumeHeaders(): Promise<Record<string, string>> {
-  const { sessionId, csrfToken } = await getSessionCookies();
-  return {
-    "X-CSRFToken": csrfToken ?? "",
-    Cookie: buildCookieHeader({ sessionid: sessionId, csrftoken: csrfToken }),
-  };
-}
-
-/** Sparar filen på volymen; false när volymen inte tog emot den. */
-export async function saveToVolume(key: string, file: File): Promise<boolean> {
-  const body = new FormData();
-  body.append("file", file, file.name);
-  try {
-    const response = await fetchOrigoApi(volumePath(key), { method: "PUT", headers: await volumeHeaders(), body });
-    if (response.status === 201) return true;
-    console.error("Saving to the file volume failed:", response.status, await response.text().catch(() => ""));
-  } catch (error) {
-    console.error("Saving to the file volume failed:", error);
-  }
-  return false;
 }

@@ -1,15 +1,40 @@
+import { getCsrfToken } from "@/app/actions/auth"
+import { volumeFileUrl } from "@/app/lib/files"
 import { readImageInfo, type ThumbnailOptions } from "@/app/lib/image-thumbnail"
 
 export type UploadFolder = "verso" | "flux" | "apsis" | "sigishund"
 
 export type UploadedFile = { url: string; name: string; thumbnailUrl?: string }
 
+// Sigishunds filer laddas upp direkt till Djangos filvolym, utan omväg via Next.
+async function putOnVolume(file: File, folder: UploadFolder) {
+  const dot = file.name.lastIndexOf(".")
+  const base = (dot > 0 ? file.name.slice(0, dot) : file.name).replace(/[\\/]/g, "") || "file"
+  const ext = dot > 0 ? file.name.slice(dot) : ""
+  const pathname = `${folder}/${base}-${crypto.randomUUID()}${ext}`
+  const body = new FormData()
+  body.set("file", file)
+  const url = volumeFileUrl(pathname)
+  const csrfToken = await getCsrfToken()
+  if (!csrfToken) throw new Error("Du är inte inloggad.")
+  const response = await fetch(url, { method: "PUT", body, credentials: "include", headers: { "X-CSRFToken": csrfToken } })
+  if (response.status !== 201) {
+    const detail = await response.json().then((data: { detail?: string }) => data.detail).catch(() => undefined)
+    throw new Error(detail || `Upload failed (HTTP ${response.status})`)
+  }
+  return { url, pathname }
+}
+
 async function postFile(file: File, folder: UploadFolder, uploadUrl: string) {
+  if (folder === "sigishund") return putOnVolume(file, folder)
   const body = new FormData()
   body.set("file", file)
   body.set("folder", folder)
   const response = await fetch(uploadUrl, { method: "POST", body })
-  if (!response.ok) throw new Error("Upload failed")
+  if (!response.ok) {
+    const detail = await response.json().then((data: { error?: string }) => data.error).catch(() => undefined)
+    throw new Error(detail || `Upload failed (HTTP ${response.status})`)
+  }
   return (await response.json()) as { url: string; pathname: string }
 }
 

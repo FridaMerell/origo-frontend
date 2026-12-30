@@ -38,14 +38,33 @@ function nextFileUrl(url: string): string {
   return `/api/files?url=${encodeURIComponent(url)}`
 }
 
+const VOLUME_PREFIX = "/api/files/"
+
+/** Filens adress på Djangos filvolym. */
+export function volumeFileUrl(key: string): string {
+  return new URL(`${VOLUME_PREFIX}${key.split("/").map(encodeURIComponent).join("/")}`, PUBLIC_API_BASE_URL).toString()
+}
+
+/** Nyckeln i en adress på Djangos filvolym, eller null för andra adresser. */
+export function volumeKeyFromUrl(url: string): string | null {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return null
+  }
+  if (parsed.origin !== new URL(PUBLIC_API_BASE_URL).origin || !parsed.pathname.startsWith(VOLUME_PREFIX)) return null
+  return parsed.pathname.slice(VOLUME_PREFIX.length).split("/").map(decodeURIComponent).join("/")
+}
+
 /**
  * Adressen webbläsaren hämtar filen från. Sigishunds filer hämtas direkt från
  * Djangos filvolym; alla andra appars filer går via Nexts /api/files.
  */
 export function fileProxyUrl(url: string): string {
+  if (volumeKeyFromUrl(url)) return url
   const key = storageKey(url)
-  if (!key?.startsWith("sigishund/")) return nextFileUrl(url)
-  return new URL(`/api/files/${key.split("/").map(encodeURIComponent).join("/")}`, PUBLIC_API_BASE_URL).toString()
+  return key?.startsWith("sigishund/") ? volumeFileUrl(key) : nextFileUrl(url)
 }
 
 /** Hämtar filen med fetch; från volymen med sessionens cookie. */

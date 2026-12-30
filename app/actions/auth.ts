@@ -7,6 +7,14 @@ import { loginFormSchema, type LoginFormValues } from "@/app/lib/schemas";
 
 export type LoginState = { error?: string; success?: true } | undefined;
 
+/**
+ * Sessionens CSRF-token, för anrop som webbläsaren skickar direkt till Django
+ * (uppladdning till filvolymen); cookien själv är httpOnly.
+ */
+export async function getCsrfToken(): Promise<string | null> {
+  return (await getSessionCookies()).csrfToken ?? null;
+}
+
 export async function login(data: LoginFormValues): Promise<LoginState> {
   const parsed = loginFormSchema.safeParse(data);
   if (!parsed.success) {

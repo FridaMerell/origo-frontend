@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { fetchOrigoApi } from "@/app/lib/api-client"
 import { firstErrorMessage } from "@/app/lib/api-errors"
 import { authedJsonHeaders } from "@/app/lib/auth-headers"
-import { storageKeyFromUrl } from "@/app/lib/storage"
+import { volumeKeyFromUrl } from "@/app/lib/files"
 
 const PHOTOS = "/api/sigishund/photos/"
 const NICKNAMES = "/api/sigishund/nicknames/"
@@ -24,10 +24,10 @@ async function send(path: string, method: "POST" | "DELETE", body?: unknown): Pr
 	return { ok: true }
 }
 
-/** Sparar en uppladdad bild och dess miniatyr; Django får bara deras nycklar i R2. */
+/** Sparar en uppladdad bild och dess miniatyr; Django får bara deras nycklar på filvolymen. */
 export async function createSiggePhoto(url: string, thumbnailUrl: string): Promise<SigishundResult> {
-	const path = storageKeyFromUrl(url)
-	const thumbnail_path = storageKeyFromUrl(thumbnailUrl)
+	const path = volumeKeyFromUrl(url)
+	const thumbnail_path = volumeKeyFromUrl(thumbnailUrl)
 	if (!path || !thumbnail_path) return { ok: false, error: "Bilden hamnade inte i lagringen." }
 	return send(PHOTOS, "POST", { path, thumbnail_path })
 }

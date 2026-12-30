@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import {
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
 import type { FieldError } from "react-hook-form";
 import { formatDateNumeric } from "@/app/lib/formatters";
 
@@ -26,6 +32,37 @@ export function Field({
     <label className="flex flex-col gap-1.5">
       <span className={LABEL}>{label}</span>
       <input className={INPUT} {...props} />
+      {error && <span className={ERROR_TEXT}>{error.message}</span>}
+    </label>
+  );
+}
+
+export function TextAreaField({
+  label,
+  error,
+  ...props
+}: { label: string; error?: FieldError } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className={LABEL}>{label}</span>
+      <textarea className={`${INPUT} min-h-32 resize-y`} {...props} />
+      {error && <span className={ERROR_TEXT}>{error.message}</span>}
+    </label>
+  );
+}
+
+export function SelectField({
+  label,
+  error,
+  children,
+  ...props
+}: { label: string; error?: FieldError } & SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className={LABEL}>{label}</span>
+      <select className={INPUT} {...props}>
+        {children}
+      </select>
       {error && <span className={ERROR_TEXT}>{error.message}</span>}
     </label>
   );

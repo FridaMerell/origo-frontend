@@ -74,6 +74,10 @@
   --brand-font-mono: var(--font-opus-space-grotesk), ui-monospace, monospace;
 
 }
+[data-theme="sigishund"]{
+  --font-display: var(--font-sigishund-caslon), 'Libre Caslon Text', Georgia, 'Times New Roman', serif;
+  --font-body: var(--font-sigishund-caslon), 'Libre Caslon Text', Georgia, 'Times New Roman', serif;
+}
 [data-theme="caelus"]{
   --font-display: var(--font-caelus-cormorant), 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
   --font-body: var(--font-caelus-cormorant), 'Cormorant Garamond', Georgia, 'Times New Roman', serif;

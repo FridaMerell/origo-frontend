@@ -629,6 +629,113 @@
     --shadow-color: 0, 0, 0;
   }
 }
+/* Sigishund — Knuff: ljusgrön mark, mörkgrön text, bildplatser i salviagrönt. Inget rött, så
+   statusfärgerna faller på textfärgen. Raka hörn. */
+[data-theme="sigishund"] {
+  /* Logotypen: svart tusch i ljust läge, ljus tusch i mörkt. */
+  --sigishund-logo: url(/sigishund/logo-ljus-huvud.png);
+  --bg: #e3ebda;
+  --surface: #edf2e7;
+  --surface-2: #b9ccae;
+  --surface-raised: #edf2e7;
+  --border: #c5d5ba;
+  --border-strong: #1f3a24;
+  --field-border: #3e7a35;
+  --text: #1f3a24;
+  --text-muted: #3d5a3f;
+  --text-faint: #3d5a3f;
+  --accent: #2e5e2c;
+  --accent-hover: #1f3a24;
+  --accent-active: #1f3a24;
+  --accent-contrast: #e3ebda;
+  --accent-wash: #d3e1c8;
+  --primary: #2e5e2c;
+  --primary-contrast: #e3ebda;
+  --secondary: #3d5a3f;
+  --secondary-wash: #d3e1c8;
+  --danger: #1f3a24;
+  --danger-wash: #d3e1c8;
+  --warning: #1f3a24;
+  --warning-wash: #d3e1c8;
+  --success: #1f3a24;
+  --success-wash: #d3e1c8;
+  --link: #2e5e2c;
+  --link-hover: #1f3a24;
+  --focus-ring: #1f3a24;
+  --shadow-color: 31, 58, 36;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius: 0px;
+  --radius-card: 0px;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="sigishund"]:not([data-mode="light"]) {
+    --sigishund-logo: url(/sigishund/logo-mork-huvud.png);
+    --bg: #18251b;
+    --surface: #1e2d21;
+    --surface-2: #2a3d2d;
+    --surface-raised: #1e2d21;
+    --border: #2f4532;
+    --border-strong: #dce8d4;
+    --field-border: #8dbb7f;
+    --text: #dce8d4;
+    --text-muted: #a9bfa2;
+    --text-faint: #a9bfa2;
+    --accent: #8dbb7f;
+    --accent-hover: #dce8d4;
+    --accent-active: #dce8d4;
+    --accent-contrast: #18251b;
+    --accent-wash: #223326;
+    --primary: #8dbb7f;
+    --primary-contrast: #18251b;
+    --secondary: #a9bfa2;
+    --secondary-wash: #223326;
+    --danger: #dce8d4;
+    --danger-wash: #223326;
+    --warning: #dce8d4;
+    --warning-wash: #223326;
+    --success: #dce8d4;
+    --success-wash: #223326;
+    --link: #8dbb7f;
+    --link-hover: #dce8d4;
+    --focus-ring: #dce8d4;
+    --shadow-color: 0, 0, 0;
+  }
+}
+[data-theme="sigishund"][data-mode="dark"] {
+  --sigishund-logo: url(/sigishund/logo-mork-huvud.png);
+  --bg: #18251b;
+  --surface: #1e2d21;
+  --surface-2: #2a3d2d;
+  --surface-raised: #1e2d21;
+  --border: #2f4532;
+  --border-strong: #dce8d4;
+  --field-border: #8dbb7f;
+  --text: #dce8d4;
+  --text-muted: #a9bfa2;
+  --text-faint: #a9bfa2;
+  --accent: #8dbb7f;
+  --accent-hover: #dce8d4;
+  --accent-active: #dce8d4;
+  --accent-contrast: #18251b;
+  --accent-wash: #223326;
+  --primary: #8dbb7f;
+  --primary-contrast: #18251b;
+  --secondary: #a9bfa2;
+  --secondary-wash: #223326;
+  --danger: #dce8d4;
+  --danger-wash: #223326;
+  --warning: #dce8d4;
+  --warning-wash: #223326;
+  --success: #dce8d4;
+  --success-wash: #223326;
+  --link: #8dbb7f;
+  --link-hover: #dce8d4;
+  --focus-ring: #dce8d4;
+  --shadow-color: 0, 0, 0;
+}
+
 [data-theme="caelus"][data-mode="dark"] {
   --bg: #13152b;
   --aurora: #a8cbb2;

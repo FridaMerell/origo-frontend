@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { JsonLd, PERSON_REF, webPage } from "@/app/components/ui/JsonLd";
 
 export const metadata: Metadata = {
   title: "Integritet och cookies | Origo",
@@ -55,6 +56,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export default function PrivacyPage() {
   return (
     <main className="relative min-h-screen overflow-x-clip bg-[#E7E5DE] px-5 py-6 text-[#1B252B] sm:px-10 sm:py-10">
+      <JsonLd
+        data={webPage({
+          path: "/integritet",
+          name: "Integritet och cookies",
+          description: metadata.description as string,
+          dateModified: "2026-10-11",
+          publisher: PERSON_REF,
+        })}
+      />
       <div className="container mx-auto">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <span className="font-mono text-[11px] font-medium uppercase tracking-[0.18em]">

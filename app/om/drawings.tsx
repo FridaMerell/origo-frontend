@@ -181,6 +181,16 @@ export function ApsisDrawing() {
 	)
 }
 
+// Teckningen av traktorgrävaren som gräver graven ligger som egen fil, i samma 4:3-format som ramen.
+export function SigishundDrawing() {
+	return (
+		<div className='relative aspect-[4/3] w-full border border-[#1B252B] bg-[#F4F2EC]'>
+			{/* eslint-disable-next-line @next/next/no-img-element */}
+			<img src='/sigishund/traktorgravare-grav.svg' alt='' className='size-full' />
+		</div>
+	)
+}
+
 export function CaelusDrawing() {
 	return (
 		<div className='relative aspect-[4/3] w-full border border-[#1B252B] bg-[#F4F2EC] p-9'>

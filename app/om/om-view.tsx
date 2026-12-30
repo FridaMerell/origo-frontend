@@ -11,11 +11,13 @@ import tempusIcon from "../tempus/icon.png"
 import versoIcon from "../verso/icon.png"
 import origoIcon from "../icon.png"
 import caelusIcon from "../caelus/icon.png"
+import sigishundIcon from "../sigishund/icon.png"
 import {
 	ApsisDrawing,
 	CaelusDrawing,
 	FluxDrawing,
 	OpusDrawing,
+	SigishundDrawing,
 	TempusDrawing,
 	VersoDrawing,
 } from "./drawings"
@@ -95,6 +97,16 @@ const SECTIONS: Section[] = [
 			"Sen finns det litebonusfunktioner, som att vinkla telefonen och se det \"live\", att se vilket molntecke som väntas (så man slipper kolla ut i onödan), och olika stjärnhimmelkulturer."
 		],
 		drawing: <CaelusDrawing />,
+	},
+	{
+		name: "Sigishund",
+		icon: sigishundIcon,
+		kind: "Bilder på en hund",
+		paragraphs: [
+			"Sigishund är Sigges sida. Här samlas bilder på honom. Alla som är inloggade kan lägga in fler, och under varje bild står när den togs och hur gammal han var då.",
+			"Varje morgon klockan åtta plockas en bild fram ur arkivet.",
+		],
+		drawing: <SigishundDrawing />,
 	},
 ]
 
@@ -443,11 +455,18 @@ export default function OmView() {
 									}
 									style={{ transitionDelay: hidden ? "0ms" : "120ms" }}>
 									{section.drawing}
-									<a
-										href={hrefs[section.name.toLowerCase()] ?? "#"}
-										className='mt-4 inline-block font-mono text-[11px] uppercase tracking-[0.12em] underline underline-offset-4'>
-										Öppna {section.name} &#8599;
-									</a>
+									<div className='mt-4 flex flex-wrap gap-x-6 gap-y-2'>
+										<Link
+											href={`/om/${section.name.toLowerCase()}`}
+											className='font-mono text-[11px] uppercase tracking-[0.12em] underline underline-offset-4'>
+											Mer om {section.name}
+										</Link>
+										<a
+											href={hrefs[section.name.toLowerCase()] ?? "#"}
+											className='font-mono text-[11px] uppercase tracking-[0.12em] underline underline-offset-4'>
+											Öppna {section.name} &#8599;
+										</a>
+									</div>
 								</div>
 							</section>
 						)

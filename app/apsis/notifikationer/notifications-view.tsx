@@ -107,6 +107,11 @@ export default function NotificationsView() {
                     </span>
                   )}
                 </button>
+                {open && notification.url && (
+                  <a href={notification.url} className={`mt-3 inline-block text-sm ${textButtonClass}`}>
+                    Öppna länken
+                  </a>
+                )}
               </li>
             );
           })}

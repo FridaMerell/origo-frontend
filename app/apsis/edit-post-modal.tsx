@@ -167,6 +167,7 @@ export function EditPostModal({
           {currentImage && newImage.files.length === 0 && (
             <Image
               src={fileProxyUrl(currentImage.url)}
+              unoptimized
               alt={post.name || "Kyrkoabsid"}
               width={440}
               height={440}

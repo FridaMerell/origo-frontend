@@ -139,7 +139,7 @@ export default function PostView({ post, place }: { post: ApsisPost; place: Apsi
           <figure className="lg:col-span-3">
             {thumbnail ? (
               <button type="button" onClick={() => setEnlarged(true)} className={`apsis-photo relative block aspect-[4/3] w-full cursor-zoom-in ${signPrintClass}`} aria-label={`Visa större bild av ${name}`}>
-                <Image src={fileProxyUrl(thumbnail.url)} alt={name} width={1200} height={900} sizes="(min-width: 1024px) 60vw, 100vw" className="apsis-develop absolute inset-0 size-full object-cover object-[50%_70%]" priority />
+                <Image src={fileProxyUrl(thumbnail.url)} unoptimized alt={name} width={1200} height={900} sizes="(min-width: 1024px) 60vw, 100vw" className="apsis-develop absolute inset-0 size-full object-cover object-[50%_70%]" priority />
               </button>
             ) : (
               <div className="aspect-[4/3] w-full bg-surface-2" />

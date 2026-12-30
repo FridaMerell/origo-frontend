@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getApsisPlace } from "@/app/actions/apsis";
 import { getApsisPost } from "@/app/lib/dal";
+import { JsonLd, webPage } from "@/app/components/ui/JsonLd";
 import PostView from "./post-view";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -18,5 +19,19 @@ export default async function ApsisPostPage({ params }: { params: Promise<{ id: 
   const post = await getApsisPost(id);
   if (!post) notFound();
   const place = post.svenska_kyrkan_place_id ? await getApsisPlace(post.svenska_kyrkan_place_id) : null;
-  return <PostView post={post} place={place} />;
+  const name = post.name || "Okänd kyrka";
+  return (
+    <>
+      <JsonLd
+        data={webPage({
+          app: "apsis",
+          path: `/kyrka/${id}`,
+          name,
+          description: "En kyrkoabsid ur samlingen.",
+          about: { "@type": "Church", name },
+        })}
+      />
+      <PostView post={post} place={place} />
+    </>
+  );
 }

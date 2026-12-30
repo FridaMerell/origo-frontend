@@ -35,6 +35,8 @@ type Layout = {
 	place: Size
 	// Caption under a photo (margin + line) and the space to the next one.
 	caption: number
+	// One more line of caption, for the uploader's name that the signed-in see.
+	captionLine: number
 	gap: number
 	// At contact the hitter stands still for this much scroll while the hit photo leaves (Newton's cradle).
 	recoil: number
@@ -51,6 +53,7 @@ const DESKTOP: Layout = {
 	portrait: 270,
 	place: { w: 270, h: 360 },
 	caption: 32,
+	captionLine: 22,
 	gap: 16,
 	recoil: 40,
 	knockGrow: 120,
@@ -71,6 +74,7 @@ const MOBILE: Layout = {
 	portrait: 200,
 	place: { w: 200, h: 266 },
 	caption: 28,
+	captionLine: 20,
 	gap: 12,
 	recoil: 30,
 	knockGrow: 80,
@@ -155,7 +159,12 @@ export function Knuff({
 	const [viewport, setViewport] = useState({ width: DESKTOP.width, height: 1080 })
 	const { mode, toggle: toggleMode } = useSiggeMode()
 	const mobile = viewport.width < MOBILE_BELOW
-	const layout = mobile ? MOBILE : DESKTOP
+	const base = mobile ? MOBILE : DESKTOP
+	// Inloggade ser vem som lagt in bilden bredvid åldern, så texten får plats att bryta på en rad till.
+	const layout = useMemo(
+		() => (signedIn ? { ...base, caption: base.caption + base.captionLine } : base),
+		[base, signedIn],
+	)
 	const nodes = useRef(new Map<string, HTMLElement>())
 	// Varje rutas bild, och de nyss sparade bilder som vågen ska gå genom.
 	const images = useRef(new Map<string, HTMLImageElement>())
@@ -213,8 +222,11 @@ export function Knuff({
 	})
 
 	const caption = (entry: Entry) => {
+		// Användarnamnet bredvid åldern; servern skickar det bara till inloggade.
 		const date = taken[entry.key]
-		return date ? takenCaption(date) : null
+		const name = entry.photo?.uploaded_by_name
+		const text = [date ? takenCaption(date) : null, name].filter(Boolean).join(" – ")
+		return text || null
 	}
 
 	const lanes = useMemo(() => {

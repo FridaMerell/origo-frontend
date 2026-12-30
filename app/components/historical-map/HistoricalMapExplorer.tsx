@@ -158,6 +158,7 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
   const [checkingLayers, setCheckingLayers] = useState(false)
   const [busy, setBusy] = useState(false)
   const [viewBbox, setViewBbox] = useState<HistoricalMapView["bbox"] | null>(null)
+  const [viewZoom, setViewZoom] = useState<number | null>(null)
   const [seriesState, setSeriesState] = useState<SeriesState | null>(null)
   const pending = useRef<{ timer?: number; controller?: AbortController }>({})
   const loaded = useRef<Bbox | null>(null)
@@ -171,8 +172,11 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
   // rutorna kommer då ur webbläsarens cache.
   const series = overlay?.kind === "tiles" ? overlay.series : undefined
   const seriesYear = overlay?.kind === "tiles" ? (overlay.year ?? null) : null
+  // Längre ut än seriens lägsta rutzoom ritar kartan ingenting: då frågas
+  // inget, kartan ber om att zooma in.
+  const zoomedOut = Boolean(series) && overlay?.kind === "tiles" && viewZoom !== null && viewZoom < overlay.minzoom
   useEffect(() => {
-    if (!series || !viewBbox) {
+    if (!series || !viewBbox || zoomedOut) {
       setSeriesState(null)
       return
     }
@@ -224,7 +228,7 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [series, seriesYear, viewBbox])
+  }, [series, seriesYear, viewBbox, zoomedOut])
 
   // Årgångarna utöver 1960 och 1975 täcker bara delar av landet; backenden
   // svarar vilka som har foton här. Utan svar står de rikstäckande kvar.
@@ -248,6 +252,7 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
     pending.current.timer = window.setTimeout(() => {
       pending.current.controller?.abort()
       setViewBbox(view.bbox)
+      setViewZoom(view.zoom)
       if (view.zoom < MIN_DATA_ZOOM) {
         setBusy(false)
         return
@@ -338,7 +343,12 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
               )
             })}
           </ChipRow>
-          {series && seriesState && (
+          {series && zoomedOut && (
+            <p className="text-sm text-text">
+              Zooma in för att se {(MAP_SERIES.find((item) => item.key === series)?.label ?? series).toLowerCase()}.
+            </p>
+          )}
+          {series && !zoomedOut && seriesState && (
             <SeriesProgress state={seriesState} label={MAP_SERIES.find((item) => item.key === series)?.label ?? series} />
           )}
           {series && seriesState?.kind === "status" && seriesState.series === series && seriesState.status.years.length > 1 && (

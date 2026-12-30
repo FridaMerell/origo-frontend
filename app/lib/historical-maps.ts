@@ -167,13 +167,14 @@ export type SheetOverlay =
     }
 
 /**
- * Lantmäteriets kartserier som läggs ut blad för blad. maxzoom är den högsta
- * rutzoom backenden sparar för serien; längre in förstorar kartan själv.
+ * Lantmäteriets kartserier som läggs ut blad för blad. minzoom och maxzoom är
+ * de rutzoomer backenden sparar för serien; längre in förstorar kartan
+ * själv, längre ut visas ingenting.
  */
 export const MAP_SERIES = [
-  { key: "haradsekonomiska", label: "Häradsekonomiska kartan", maxzoom: 15 },
-  { key: "ekonomiska", label: "Ekonomiska kartan", maxzoom: 15 },
-  { key: "generalstabskartan", label: "Generalstabskartan", maxzoom: 13 },
+  { key: "haradsekonomiska", label: "Häradsekonomiska kartan", minzoom: 11, maxzoom: 15 },
+  { key: "ekonomiska", label: "Ekonomiska kartan", minzoom: 11, maxzoom: 15 },
+  { key: "generalstabskartan", label: "Generalstabskartan", minzoom: 9, maxzoom: 13 },
 ] as const
 
 export type MapSeries = (typeof MAP_SERIES)[number]["key"]
@@ -210,7 +211,7 @@ export function seriesOverlay(series: MapSeries, year: number | null): SheetOver
     title: item?.label ?? series,
     tiles: `/api/historical/series/${series}/{z}/{x}/{y}${year !== null ? `?year=${year}` : ""}`,
     tileSize: 512,
-    minzoom: 11,
+    minzoom: item?.minzoom ?? 11,
     maxzoom: item?.maxzoom ?? 15,
     series,
     year,

@@ -8,6 +8,7 @@ export type SplashTenant =
 	| "tempus"
 	| "opus"
 	| "caelus"
+	| "sigishund"
 
 type TenantConfig = {
 	// Origo is the root, so it has no tenant theme tokens to inherit; it paints
@@ -91,6 +92,14 @@ const CONFIG: Record<SplashTenant, TenantConfig> = {
 		trackingClass: "tracking-normal",
 		captionClass: "text-text-muted",
 	},
+	sigishund: {
+		wordmark: "Sigishund",
+		caption: "Läser in …",
+		sizeClass: "text-[2.5rem]",
+		weightClass: "font-medium",
+		trackingClass: "tracking-normal",
+		captionClass: "text-text-muted",
+	},
 }
 
 // A crosshair with a point circling the origin, echoing the root page's
@@ -121,11 +130,12 @@ function OrigoSpinner() {
 	)
 }
 
-function VersoSpinner() {
+/** Versos spinner; storleken i pixlar (64 på startskärmen). */
+export function VersoSpinner({ size = 64 }: { size?: number }) {
 	return (
 		<svg
-			width='64'
-			height='64'
+			width={size}
+			height={size}
 			viewBox='0 0 64 64'
 			aria-hidden
 			style={{
@@ -321,6 +331,8 @@ const SPINNERS: Record<SplashTenant, () => ReactElement> = {
 	tempus: TempusSpinner,
 	opus: OpusSpinner,
 	caelus: CaelusSpinner,
+	// Samma lugna punkt runt en cirkel som Caelus, i Sigishunds färger.
+	sigishund: CaelusSpinner,
 }
 
 export function Splash({ tenant }: { tenant: SplashTenant }) {

@@ -45,6 +45,19 @@ export function Checkbox({
   );
 }
 
+export function Range({
+  className = "",
+  ...props
+}: Omit<ComponentProps<"input">, "type">) {
+  return (
+    <input
+      type="range"
+      className={["w-full cursor-pointer accent-accent", className].join(" ")}
+      {...props}
+    />
+  );
+}
+
 export function TextArea({
   className = "",
   ...props

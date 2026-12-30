@@ -145,35 +145,47 @@ export function NotificationMenu({ align = "right", inline = false, dropUp = fal
             className={inline ? "grid gap-0.5" : "max-h-80 overflow-y-auto border-y border-border [scrollbar-color:var(--text-faint)_transparent] [scrollbar-width:thin]"}
           >
             {notifications.length > 0 ? notifications.map((notification) => (
-              <button
+              <div
                 key={notification.id}
-                type="button"
-                onClick={() => void openNotification(notification)}
-                aria-expanded={expandedNotificationId === notification.id}
                 // A faint wash of the text colour: some themes (Opus) use dark surface-2 and
                 // accent-wash tokens even in light mode.
-                className={`block w-full cursor-pointer text-left hover:bg-text/8 ${inline ? `rounded-md py-2 ${INLINE_INDENT}` : "px-3 py-2.5"} ${notification.isRead ? "text-text-muted" : "bg-text/5 text-text"}`}
+                className={`hover:bg-text/8 ${inline ? "rounded-md" : ""} ${notification.isRead ? "text-text-muted" : "bg-text/5 text-text"}`}
               >
-                <span className="flex items-start justify-between gap-3 text-sm font-medium">
-                  <span>{notification.title}</span>
-                  <span aria-hidden className="shrink-0 text-text-faint">{expandedNotificationId === notification.id ? "−" : "+"}</span>
-                </span>
-                {notification.body && notification.body !== notification.title && (
-                  <span
-                    className={`mt-1 block whitespace-pre-wrap text-xs leading-relaxed ${expandedNotificationId === notification.id ? "" : "line-clamp-2"}`}
-                  >
-                    {notification.body}
+                <button
+                  type="button"
+                  onClick={() => void openNotification(notification)}
+                  aria-expanded={expandedNotificationId === notification.id}
+                  className={`block w-full cursor-pointer text-left ${inline ? `py-2 ${INLINE_INDENT}` : "px-3 py-2.5"}`}
+                >
+                  <span className="flex items-start justify-between gap-3 text-sm font-medium">
+                    <span>{notification.title}</span>
+                    <span aria-hidden className="shrink-0 text-text-faint">{expandedNotificationId === notification.id ? "−" : "+"}</span>
                   </span>
+                  {notification.body && notification.body !== notification.title && (
+                    <span
+                      className={`mt-1 block whitespace-pre-wrap text-xs leading-relaxed ${expandedNotificationId === notification.id ? "" : "line-clamp-2"}`}
+                    >
+                      {notification.body}
+                    </span>
+                  )}
+                  {notification.createdAt && (
+                    <time className="mt-1 block text-[11px] text-text-faint">
+                      {formatNotificationTime(notification.createdAt)}
+                    </time>
+                  )}
+                  {notification.body && notification.body !== notification.title && expandedNotificationId !== notification.id && (
+                    <span className="mt-1 block text-xs font-medium text-accent">Visa hela notifikationen</span>
+                  )}
+                </button>
+                {notification.url && expandedNotificationId === notification.id && (
+                  <a
+                    href={notification.url}
+                    className={`block pb-2.5 text-xs font-medium text-accent hover:text-accent-hover ${inline ? INLINE_INDENT : "px-3"}`}
+                  >
+                    Öppna länken
+                  </a>
                 )}
-                {notification.createdAt && (
-                  <time className="mt-1 block text-[11px] text-text-faint">
-                    {formatNotificationTime(notification.createdAt)}
-                  </time>
-                )}
-                {notification.body && notification.body !== notification.title && expandedNotificationId !== notification.id && (
-                  <span className="mt-1 block text-xs font-medium text-accent">Visa hela notifikationen</span>
-                )}
-              </button>
+              </div>
             )) : (
               <p className="px-3 py-5 text-center text-sm text-text-muted">Inga notifikationer ännu.</p>
             )}

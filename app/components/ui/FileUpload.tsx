@@ -2,13 +2,12 @@
 
 import { useRef, useState } from "react"
 import { fileProxyUrl } from "@/app/lib/files"
-import { readImageInfo, type ThumbnailOptions } from "@/app/lib/image-thumbnail"
+import type { ThumbnailOptions } from "@/app/lib/image-thumbnail"
+import { uploadFiles as uploadToStorage, type UploadFolder, type UploadedFile } from "@/app/lib/upload-file"
 import { Loader, Upload, X } from "lucide-react"
 import { twMerge } from "tailwind-merge"
 
-export type UploadFolder = "verso" | "flux" | "apsis"
-
-export type UploadedFile = { url: string; name: string; thumbnailUrl?: string }
+export type { UploadFolder, UploadedFile }
 
 type FileUploadProps = {
   folder: UploadFolder
@@ -44,27 +43,7 @@ export function FileUpload({
     setUploading(true)
     setError(null)
     try {
-      const uploadFile = async (file: File) => {
-        const body = new FormData()
-        body.set("file", file)
-        body.set("folder", folder)
-
-        const response = await fetch(uploadUrl, { method: "POST", body })
-        if (!response.ok) throw new Error("Upload failed")
-
-        return (await response.json()) as { url: string; pathname: string }
-      }
-      const uploaded = await Promise.all(selected.map(async (file) => {
-        const thumbnailUrl = thumbnailOptions
-          ? (await uploadFile((await readImageInfo(file, thumbnailOptions)).thumbnail)).url
-          : undefined
-        const blob = await uploadFile(file)
-        return {
-          url: blob.url,
-          name: blob.pathname.split("/").pop() ?? blob.pathname,
-          thumbnailUrl,
-        }
-      }))
+      const uploaded = await uploadToStorage(selected, folder, { uploadUrl, thumbnailOptions })
       onChange(multiple ? [...files, ...uploaded] : uploaded)
     } catch {
       setError("Uppladdningen misslyckades. Försök igen.")

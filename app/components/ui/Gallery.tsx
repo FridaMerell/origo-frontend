@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, type PointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
+import { usePortalContainer } from "./ThemeScope";
 import { fileProxyUrl, normalizeFileUrls, type FileLike } from "@/app/lib/files";
 import { ChevronLeft, ChevronRight, Paperclip, X } from "lucide-react"
 
@@ -13,6 +15,7 @@ export function Lightbox({
   onClose,
   onNavigate,
   captions,
+  external = false,
 }: {
   images: string[]
   index: number
@@ -21,6 +24,9 @@ export function Lightbox({
   // One caption per image; when given, the photo gets a full dark stage with
   // the caption, counter and arrows below or beside it.
   captions?: ReactNode[]
+  // Public images from another site: shown as they are, since /api/files
+  // only serves the app's own storage.
+  external?: boolean
 }) {
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -32,7 +38,15 @@ export function Lightbox({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [index, images.length, onClose, onNavigate]);
 
-  const url = images[index];
+  // Portaled like Drawer and Modal: opened from inside a drawer, whose panel
+  // is moved with a transform, a fixed overlay would otherwise be confined to
+  // the panel; above the drawer (z-[100]) as well.
+  const portalContainer = usePortalContainer();
+  const dialog = lightboxDialog();
+  return portalContainer ? createPortal(dialog, portalContainer) : dialog;
+
+  function lightboxDialog() {
+  const url = external ? images[index] : fileProxyUrl(images[index]);
   const previous = () => onNavigate((index - 1 + images.length) % images.length)
   const next = () => onNavigate((index + 1) % images.length)
   const closeOnBackdrop = (event: PointerEvent) => {
@@ -44,7 +58,7 @@ export function Lightbox({
       <div
         role="dialog"
         aria-modal="true"
-        className="fixed inset-0 z-50 grid grid-rows-[minmax(0,1fr)_auto] gap-4 bg-[rgb(14,11,8)] pt-14 pb-4 sm:px-16 sm:pt-16 sm:pb-8"
+        className="fixed inset-0 z-[110] grid grid-rows-[minmax(0,1fr)_auto] gap-4 bg-[rgb(14,11,8)] pt-14 pb-4 sm:px-16 sm:pt-16 sm:pb-8"
         onPointerDown={closeOnBackdrop}
       >
         <button
@@ -58,7 +72,7 @@ export function Lightbox({
 
         <div className="relative flex min-h-0 items-center justify-center" onPointerDown={closeOnBackdrop}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={fileProxyUrl(url)} alt="" className="max-h-full max-w-full object-contain" />
+          <img src={url} alt="" className="max-h-full max-w-full object-contain" />
           {images.length > 1 && (
             <>
               <button
@@ -103,7 +117,7 @@ export function Lightbox({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 p-4"
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -133,7 +147,7 @@ export function Lightbox({
 
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={fileProxyUrl(url)}
+        src={url}
         alt=""
         className="max-h-full max-w-full rounded object-contain"
         onClick={(e) => e.stopPropagation()}
@@ -154,6 +168,7 @@ export function Lightbox({
       )}
     </div>
   );
+  }
 }
 
 export function Gallery({ files }: { files: FileLike[] }) {
@@ -179,6 +194,7 @@ export function Gallery({ files }: { files: FileLike[] }) {
             >
               <Image
                 src={fileProxyUrl(url)}
+                unoptimized
                 alt=""
                 fill
                 sizes="(min-width: 768px) 25vw, (min-width: 640px) 33vw, 50vw"

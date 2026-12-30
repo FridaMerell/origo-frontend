@@ -1,5 +1,6 @@
 import type { ZodType } from "zod"
 import {
+  announcementFormSchema,
   apsisPostFormSchema,
   bookingFormSchema,
   drawingFormSchema,
@@ -92,6 +93,11 @@ export const formContracts: FormContract[] = [
     name: "Flux update",
     schema: fluxUpdateFormSchema,
     validValues: { content: "En uppdatering" },
+  },
+  {
+    name: "announcement",
+    schema: announcementFormSchema,
+    validValues: { domain: "origo", title: "Nyhet", text: "Beskrivning", url: "", send_email: false },
   },
   {
     name: "Apsis upload",

@@ -6,4 +6,5 @@ export const MODE_KEYS = {
   apsis: "apsis-mode",
   flux: "flux-mode",
   opus: "opus-mode",
+  sigishund: "sigishund-mode",
 } as const

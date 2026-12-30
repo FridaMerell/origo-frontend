@@ -5,7 +5,7 @@ import { fetchOrigoApi } from "@/app/lib/api-client"
 import { firstErrorMessage } from "@/app/lib/api-errors"
 import { authedJsonHeaders } from "@/app/lib/auth-headers"
 import { volumeKeyFromUrl } from "@/app/lib/files"
-import { type ApiPhoto, type SiggePhoto, withUrls } from "@/app/lib/dal/sigishund"
+import { type ApiPhoto, getRandomSiggePhotos, SELECTION, type SiggePhoto, withUrls } from "@/app/lib/dal/sigishund"
 
 const PHOTOS = "/api/sigishund/photos/"
 const NICKNAMES = "/api/sigishund/nicknames/"
@@ -46,6 +46,12 @@ export async function createSiggePhoto(
 		return { ok: false, error: firstErrorMessage(await response.text().catch(() => ""), response.status) }
 	}
 	return { ok: true, photo: withUrls((await response.json()) as ApiPhoto) }
+}
+
+/** Nästa sida ur arkivet i besökets ordning, när man rullar mot slutet. Kräver ingen inloggning. */
+export async function loadSiggePhotos(seed: number, page: number): Promise<{ photos: SiggePhoto[]; more: boolean }> {
+	if (!Number.isInteger(seed) || seed < 0 || !Number.isInteger(page) || page < 2) return { photos: [], more: false }
+	return getRandomSiggePhotos(seed, page, SELECTION)
 }
 
 export async function deleteSiggePhoto(id: number): Promise<SigishundResult> {

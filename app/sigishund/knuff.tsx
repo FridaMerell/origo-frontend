@@ -10,7 +10,8 @@ import type { SiggePhoto } from "@/app/lib/dal/sigishund"
 import { Lightbox } from "@/app/components/ui/Gallery"
 import { takenCaption } from "./age"
 import { rippleMap, strike } from "./ripple"
-import { PhotoUpload, saveSiggePhotos } from "./photo-upload"
+import { PhotoUpload, saveSiggePhoto } from "./photo-upload"
+import { loadSiggePhotos } from "./_actions"
 import { useSiggeMode } from "./sigishund-shell"
 
 // The page is drawn in a fixed-width design space and scaled to the window's width: 1920 px wide
@@ -18,8 +19,10 @@ import { useSiggeMode } from "./sigishund-shell"
 const MOBILE_BELOW = 768
 // A knocked photo grows to this size as it is hit out towards the viewer.
 const KNOCK_SCALE = 1.15
-// Den tomma platsens egen våg, och hur ofta den slår medan en fil dras över sidan eller laddas upp.
-const PLACE_FILTER = "nedslag-plats"
+// Vågfiltren som bilderna turas om att använda: lika många oavsett hur många bilder som har
+// lästs in. Den tomma platsen har ett eget, och slår om och om igen medan en fil dras över sidan.
+const WAVES = Array.from({ length: 8 }, (_, i) => `nedslag-${i}`)
+const PLACE_WAVE = ["nedslag-plats"]
 const PLACE_PULSE = 900
 
 type Size = { w: number; h: number }
@@ -75,12 +78,40 @@ const MOBILE: Layout = {
 }
 const PER_LANE = 4
 
-type Block = { key: string; photo: SiggePhoto | null; size: Size }
+/**
+ * En post i filerna: en bild ur arkivet, eller en bild som läggs in under besöket. En inlagd bild
+ * är en post redan när den släpps: `photo` är null tills den är sparad, och `file` har den egna
+ * filens förhandsbild och, om den inte gick att spara, felet. Nyckeln ändras aldrig, så att rutan
+ * ligger kvar när bilden blir sparad. `lane` är filen på datorn; i mobilen finns bara en.
+ */
+type Entry = {
+	key: string
+	lane: number
+	photo: SiggePhoto | null
+	file?: { preview: string | null; error: string | null }
+}
+// En ruta i en fil; den tomma platsen har ingen post.
+type Block = { key: string; entry: Entry | null; size: Size }
 
 function sizeFor(layout: Layout, aspect: number): Size {
 	const w = aspect >= 1 ? layout.landscape : layout.portrait
 	return { w, h: Math.round(w / aspect) }
 }
+
+// Dagens bild och första sidan fördelas på filerna som förut: fem, fyra och fyra.
+function firstEntries(today: SiggePhoto | null, photos: SiggePhoto[]): Entry[] {
+	const queue = today ? [today, ...photos] : photos
+	return queue.map((photo, i) => ({
+		key: `p${photo.id}`,
+		lane: i < PER_LANE + 1 ? 0 : i < 2 * PER_LANE + 1 ? 1 : 2,
+		photo,
+	}))
+}
+
+// Det som betyder att man själv tar över rullningen.
+const TAKE_OVER = ["wheel", "touchstart", "keydown", "pointerdown"] as const
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /**
  * Knuff: each photo rises with the page, hangs under its queue's ceiling while the next one closes
@@ -90,103 +121,112 @@ function sizeFor(layout: Layout, aspect: number): Size {
 export function Knuff({
 	today,
 	photos,
+	seed,
+	more: moreAtStart,
 	signedIn,
 }: {
 	today: SiggePhoto | null
 	photos: SiggePhoto[]
+	// Besökets ordning genom arkivet, och om det finns fler sidor än den första.
+	seed: number
+	more: boolean
 	signedIn: boolean
 }) {
-	const [aspects, setAspects] = useState<Record<number, number>>({})
-	// Släppytan: om en fil dras över sidan, om den laddas upp och vad som gick fel.
+	const [entries, setEntries] = useState<Entry[]>(() => firstEntries(today, photos))
+	// Rutornas proportioner, när bilden är laddad, och om bilden kunde visas.
+	const [aspects, setAspects] = useState<Record<string, number>>({})
+	const [loaded, setLoaded] = useState<Record<string, "visad" | "saknas">>({})
+	// När varje bild togs; poster vars datum redan läses, så att ingen läses två gånger.
+	const [taken, setTaken] = useState<Record<string, Date | null>>({})
+	const dated = useRef(new Set<string>())
+	// Om en fil dras över sidan; besked om det som släpptes (filer som inte var bilder), och felet
+	// när fler bilder inte gick att hämta, som står kvar eftersom hämtningen då har slutat.
 	const [dragging, setDragging] = useState(false)
-	const [dropping, setDropping] = useState(false)
-	const [dropError, setDropError] = useState<string | null>(null)
-	// Den släppta bilden, som syns i platsen medan den laddas upp.
-	const [preview, setPreview] = useState<string | null>(null)
+	const [notice, setNotice] = useState<string | null>(null)
+	const [loadError, setLoadError] = useState<string | null>(null)
 	const placeRef = useRef<HTMLSpanElement>(null)
-	// Hur många uppladdningar som pågår.
-	const active = useRef(0)
-	const [taken, setTaken] = useState<Record<number, Date | null>>({})
-	const [open, setOpen] = useState<number | null>(null)
+	// Arkivets nästa sida, om det finns fler, och om en hämtning pågår.
+	const [more, setMore] = useState(moreAtStart)
+	const nextPage = useRef(2)
+	const loading = useRef(false)
+	// Bilden som är öppen stor, efter sin nyckel, så att den ligger kvar om rutor sätts in under tiden.
+	const [open, setOpen] = useState<string | null>(null)
 	const [viewport, setViewport] = useState({ width: DESKTOP.width, height: 1080 })
 	const { mode, toggle: toggleMode } = useSiggeMode()
 	const mobile = viewport.width < MOBILE_BELOW
 	const layout = mobile ? MOBILE : DESKTOP
 	const nodes = useRef(new Map<string, HTMLElement>())
-
-	const queue = useMemo(() => (today ? [today, ...photos] : photos), [today, photos])
-	// Bilder som lagts in under besöket. De hamnar direkt före den tomma platsen, och resten av
-	// urvalet ligger kvar som det var.
-	const [added, setAdded] = useState<SiggePhoto[]>([])
-	const all = useMemo(() => [...queue, ...added], [queue, added])
-	// Bilder vars datum redan hämtas, så att en ny bild inte gör att alla hämtas igen.
-	const dated = useRef(new Set<number>())
+	// Varje rutas bild, och de nyss sparade bilder som vågen ska gå genom.
+	const images = useRef(new Map<string, HTMLImageElement>())
+	const waves = useRef(new Set<string>())
 	const [ripple, setRipple] = useState<string | null>(null)
 
 	// The wave's map is drawn on a canvas, so only in the browser.
 	useEffect(() => setRipple(rippleMap() || null), [])
 
-	// When each photo was taken, read from the start of its file; photos without it get no caption.
-	// Each photo is read once, also when one is added during the visit.
+	// Bilderna som går att öppna stora: alla som är sparade.
+	const gallery = useMemo(() => entries.filter(entry => entry.photo !== null), [entries])
+
+	// When each archive photo was taken, read from the start of its file; photos without it get no
+	// caption. A photo laid in during the visit is read from the file itself when it is dropped.
 	useEffect(() => {
-		const unread = all.filter(photo => !dated.current.has(photo.id))
+		const unread = entries.filter(entry => entry.photo && !dated.current.has(entry.key))
 		if (unread.length === 0) return
-		unread.forEach(photo => dated.current.add(photo.id))
+		unread.forEach(entry => dated.current.add(entry.key))
 		void import("exifr").then(({ default: exifr }) =>
 			Promise.all(
-				unread.map(async photo => {
+				unread.map(async entry => {
 					// EXIF ligger i filens början; bara den hämtas.
-					const tags = await fetchStoredFile(photo.url, { headers: { Range: "bytes=0-65535" } })
+					const tags = await fetchStoredFile(entry.photo!.url, { headers: { Range: "bytes=0-65535" } })
 						.then(response => (response.ok ? response.arrayBuffer() : Promise.reject()))
 						.then(head => exifr.parse(head, ["DateTimeOriginal"]))
 						.catch(() => undefined)
-					const date = tags?.DateTimeOriginal
-					const value = date instanceof Date && !Number.isNaN(date.getTime()) ? date : null
-					setTaken(prev => ({ ...prev, [photo.id]: value }))
+					setTaken(prev => ({ ...prev, [entry.key]: validDate(tags?.DateTimeOriginal) }))
 				}),
 			),
 		)
-	}, [all])
+	}, [entries])
 
-	// Vilka miniatyrer som har laddats; de andra visar ringen. En som inte gick att hämta lämnar
-	// ramen tom i stället för att visa webbläsarens trasiga bild.
-	const [loaded, setLoaded] = useState<Record<number, "visad" | "saknas">>({})
-
-	// En miniatyr är på plats: ringen slutar, och bilden tonar fram medan en våg går genom den från
-	// mitten. En bild som redan låg i cachen visas direkt, utan våg.
-	function arrived(img: HTMLImageElement, id: number, wave: boolean) {
+	// En bild är på plats: ringen slutar och bilden tonar fram. En bild ur arkivet får en våg från
+	// mitten när den kommer; en inlagd får den i stället när den är sparad. En bild som redan låg i
+	// cachen visas direkt, utan våg.
+	function arrived(img: HTMLImageElement, key: string, wave: boolean) {
 		if (!img.naturalWidth || !img.naturalHeight) return
 		const aspect = img.naturalWidth / img.naturalHeight
-		setAspects(prev => (prev[id] === aspect ? prev : { ...prev, [id]: aspect }))
-		setLoaded(prev => (prev[id] === "visad" ? prev : { ...prev, [id]: "visad" }))
-		if (!wave || !ripple || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-		const rect = img.getBoundingClientRect()
-		strike(img, `nedslag-${id}`, rect.left + rect.width / 2, rect.top + rect.height / 2)
+		setAspects(prev => (prev[key] === aspect ? prev : { ...prev, [key]: aspect }))
+		setLoaded(prev => (prev[key] === "visad" ? prev : { ...prev, [key]: "visad" }))
+		if (wave) waveThrough(key)
 	}
 
-	const caption = (photo: SiggePhoto) => {
-		const date = taken[photo.id]
+	function waveThrough(key: string) {
+		const img = images.current.get(key)
+		if (!img || !ripple || reducedMotion()) return
+		const rect = img.getBoundingClientRect()
+		strike(img, WAVES, rect.left + rect.width / 2, rect.top + rect.height / 2)
+	}
+
+	// Vågen genom de bilder som nyss sparades, när rutan har ritats om som sparad.
+	useEffect(() => {
+		waves.current.forEach(key => waveThrough(key))
+		waves.current.clear()
+	})
+
+	const caption = (entry: Entry) => {
+		const date = taken[entry.key]
 		return date ? takenCaption(date) : null
 	}
 
 	const lanes = useMemo(() => {
-		const lists: (SiggePhoto | null)[][] =
-			layout.lanes.length === 1
-				? [[...queue]]
-				: [
-						queue.slice(0, PER_LANE + 1),
-						queue.slice(PER_LANE + 1, 2 * PER_LANE + 1),
-						queue.slice(2 * PER_LANE + 1, 3 * PER_LANE + 1),
-					]
-		// Bilder som lagts in under besöket, och sist den tomma platsen som är uppladdningen, för inloggade.
-		lists[layout.uploadLane].push(...added)
-		if (signedIn) lists[layout.uploadLane].push(null)
+		const lists: Entry[][] = layout.lanes.map(() => [])
+		for (const entry of entries) lists[layout.lanes.length === 1 ? 0 : entry.lane].push(entry)
 		return layout.lanes.map((lane, l) => {
-			const blocks: Block[] = lists[l].map(photo => ({
-				key: photo ? `p${photo.id}` : "plats",
-				photo,
-				size: photo ? sizeFor(layout, aspects[photo.id] ?? 3 / 2) : layout.place,
+			const blocks: Block[] = lists[l].map(entry => ({
+				key: entry.key,
+				entry,
+				size: sizeFor(layout, aspects[entry.key] ?? 3 / 2),
 			}))
+			// Sist den tomma platsen som är uppladdningen, för inloggade.
+			if (signedIn && l === layout.uploadLane) blocks.push({ key: "plats", entry: null, size: layout.place })
 			const anchors = [0]
 			for (let i = 1; i < blocks.length; i++) {
 				anchors.push(
@@ -195,54 +235,232 @@ export function Knuff({
 			}
 			return { ...lane, blocks, anchors }
 		})
-	}, [queue, added, aspects, signedIn, layout])
+	}, [entries, aspects, signedIn, layout])
 
-	// All uppladdning går genom den tomma platsen, både bilder som släpps på sidan och bilder som
-	// väljs i lådan, så att den alltid syns: bilden tonar fram i platsen och vågen slår tills den är inlagd.
-	const upload = useCallback(async (files: File[], clientX?: number, clientY?: number) => {
-		const images = files.filter(file => file.type.startsWith("image/"))
-		if (images.length === 0) {
-			setDropError("Bara bilder kan läggas in.")
+	const scale = viewport.width / layout.width
+	const end = Math.max(...lanes.map(lane => lane.anchors[lane.anchors.length - 1] ?? 0))
+
+	// Filernas läge just nu, för uppladdningen, som inte ritas om med dem.
+	const current = useRef({ lanes, scale })
+	useLayoutEffect(() => {
+		current.current = { lanes, scale }
+	})
+
+	// Nästa sida ur arkivet. Varje ny bild läggs i den fil som har minst bilder just då, så att
+	// filerna växer jämnt; en bild som redan visas (till exempel en nyss inlagd) hoppas över.
+	const loadMore = useCallback(async () => {
+		if (loading.current) return
+		loading.current = true
+		try {
+			const result = await loadSiggePhotos(seed, nextPage.current)
+			nextPage.current++
+			setMore(result.more)
+			setEntries(prev => {
+				const shown = new Set(prev.flatMap(entry => (entry.photo ? [entry.photo.id] : [])))
+				const counts = [0, 0, 0]
+				prev.forEach(entry => counts[entry.lane]++)
+				const next = [...prev]
+				for (const photo of result.photos) {
+					if (shown.has(photo.id)) continue
+					shown.add(photo.id)
+					const lane = counts.indexOf(Math.min(...counts))
+					counts[lane]++
+					next.push({ key: `p${photo.id}`, lane, photo })
+				}
+				return next
+			})
+		} catch (error) {
+			// Försöker inte om och om igen medan man rullar; felet står kvar längst ner.
+			setMore(false)
+			setLoadError(`Fler bilder kunde inte hämtas: ${(error as Error).message}`)
+		} finally {
+			loading.current = false
+		}
+	}, [seed])
+
+	// Fler bilder hämtas när man rullat till ungefär en och en halv skärmhöjd från slutet, och
+	// direkt igen om sidan fortfarande är så kort efter en hämtning.
+	useEffect(() => {
+		if (!more) return
+		const check = () => {
+			if (window.scrollY + window.innerHeight * 2.5 >= document.documentElement.scrollHeight) void loadMore()
+		}
+		check()
+		window.addEventListener("scroll", check, { passive: true })
+		return () => window.removeEventListener("scroll", check)
+	}, [more, loadMore, entries])
+
+	/**
+	 * Bilder som släpps på sidan eller väljs i lådan får var sin ruta direkt, där man står: efter
+	 * bilden som hänger under varje fils tak, en per fil i tur och ordning (i mobilen efter varandra).
+	 * Rutan visar bilden dämpad med ringen tills den är sparad; då blir den hel och vågen går genom
+	 * den. Går den inte att spara står felet där datumet annars står, tills nästa uppladdning.
+	 */
+	const upload = useCallback(async (files: File[]) => {
+		const chosen = files.filter(file => file.type.startsWith("image/"))
+		const skipped = files.length - chosen.length
+		if (chosen.length === 0) {
+			setNotice("Bara bilder kan läggas in.")
 			return
 		}
-		const shown = URL.createObjectURL(images[0])
-		// Flera uppladdningar kan pågå samtidigt (en släppt bild och en vald i lådan): platsen
-		// lägger sig först när den sista är klar, och visar den senast påbörjade bilden.
-		active.current++
-		setPreview(shown)
-		setDropping(true)
-		setDropError(null)
-		const node = placeRef.current
-		// Platsen sist i sin fil kan ligga utanför fönstret; längst ner hänger den under taket.
-		if (node) {
-			const rect = node.getBoundingClientRect()
-			if (rect.bottom < 0 || rect.top > window.innerHeight) {
-				const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-				window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reduce ? "auto" : "smooth" })
+		// Filer som inte var bilder läggs inte in, men det sägs.
+		setNotice(
+			skipped === 0
+				? null
+				: skipped === 1
+					? "En fil var inte en bild och lades inte in."
+					: `${skipped} filer var inte bilder och lades inte in.`,
+		)
+
+		// Efter vilken post varje fil får sina nya rutor: den som hänger under taket eller just
+		// knuffas ut, alltså den sista vars läge har passerats. Rutor som inte gick att spara tas
+		// bort nedan och räknas inte.
+		const { lanes: now, scale: k } = current.current
+		const s = window.scrollY / k
+		const after = now.map(lane => {
+			let key: string | null = null
+			for (let i = 0; i < lane.blocks.length; i++) {
+				const entry = lane.blocks[i].entry
+				if (entry && !entry.file?.error && lane.anchors[i] <= s) key = entry.key
 			}
-		}
-		if (node && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-			// Första slaget där bilden släpptes, annars mitt i platsen.
-			const rect = node.getBoundingClientRect()
-			strike(node, PLACE_FILTER, clientX ?? rect.left + rect.width / 2, clientY ?? rect.top + rect.height / 2)
-		}
-		try {
-			// En lyckad uppladdning suddar inte ut felet från en annan som pågick samtidigt.
-			const saved = await saveSiggePhotos(await uploadFiles(images, "sigishund", { thumbnailOptions: {} }))
-			if (saved.photos.length > 0) setAdded(prev => [...prev, ...saved.photos])
-			if (saved.error) setDropError(saved.error)
-		} catch (error) {
-			setDropError(`Uppladdningen misslyckades: ${(error as Error).message}`)
-		} finally {
-			active.current--
-			setPreview(current => (current === shown ? null : current))
-			URL.revokeObjectURL(shown)
-			if (active.current === 0) {
-				setDropping(false)
-				setPreview(null)
+			return key
+		})
+		const single = now.length === 1
+		const fresh = chosen.map((file, n) => ({
+			file,
+			entry: {
+				key: `u${crypto.randomUUID()}`,
+				lane: n % DESKTOP.lanes.length,
+				photo: null,
+				file: { preview: URL.createObjectURL(file), error: null },
+			} satisfies Entry,
+		}))
+
+		setEntries(prev => {
+			// Rutor som inte gick att spara förra gången tas bort nu.
+			const next = prev.filter(entry => {
+				if (!entry.file?.error) return true
+				if (entry.file.preview) URL.revokeObjectURL(entry.file.preview)
+				return false
+			})
+			const last = [...after]
+			for (const { entry } of fresh) {
+				const l = single ? 0 : entry.lane
+				const index = last[l] === null ? -1 : next.findIndex(item => item.key === last[l])
+				if (index >= 0) next.splice(index + 1, 0, entry)
+				else {
+					// Filen har ingen bild ovanför: först i den.
+					const first = single ? 0 : next.findIndex(item => item.lane === entry.lane)
+					next.splice(first < 0 ? next.length : first, 0, entry)
+				}
+				last[l] = entry.key
 			}
-		}
+			return next
+		})
+
+		// Datumet läses ur den egna filen, så att det står under rutan direkt; det hämtas inte igen
+		// från servern när bilden är sparad.
+		fresh.forEach(({ entry }) => dated.current.add(entry.key))
+		void import("exifr").then(({ default: exifr }) =>
+			fresh.forEach(({ file, entry }) => {
+				void exifr
+					.parse(file, ["DateTimeOriginal"])
+					.catch(() => undefined)
+					.then(tags => setTaken(prev => ({ ...prev, [entry.key]: validDate(tags?.DateTimeOriginal) })))
+			}),
+		)
+
+		// Varje bild laddas upp och sparas för sig, så att var och en blir klar när den är klar.
+		await Promise.all(
+			fresh.map(async ({ file, entry }) => {
+				try {
+					const [uploaded] = await uploadFiles([file], "sigishund", { thumbnailOptions: {} })
+					const photo = await saveSiggePhoto(uploaded)
+					waves.current.add(entry.key)
+					// Hann bilden komma med i en sida ur arkivet medan den sparades, står den bara här.
+					setEntries(prev =>
+						prev
+							.filter(item => item.key !== `p${photo.id}`)
+							.map(item => (item.key === entry.key ? { ...item, photo } : item)),
+					)
+				} catch (error) {
+					const message = `Kunde inte läggas in: ${(error as Error).message}`
+					setEntries(prev =>
+						prev.map(item =>
+							item.key === entry.key && item.file ? { ...item, file: { ...item.file, error: message } } : item,
+						),
+					)
+				}
+			}),
+		)
+		// När alla är klara: syns inte alla rutorna rullar sidan sakta förbi dem (även dem som inte
+		// gick att spara, så att felet syns).
+		setGlide(fresh.map(({ entry }) => entry.key))
 	}, [])
+
+	// Uppladdningens rutor, när den är klar. Sidan rullar sakta tills den sista hänger under sin
+	// fils tak, så att man ser dem passera en efter en. Den som själv rullar, drar eller trycker på en
+	// tangent tar över, och med reducerad rörelse hoppar sidan dit direkt.
+	const [glide, setGlide] = useState<string[] | null>(null)
+	const gliding = useRef(0)
+	useEffect(() => {
+		if (!glide) return
+		setGlide(null)
+		const { lanes: now, scale: k } = current.current
+		let target = -1
+		let hidden = false
+		now.forEach((lane, l) =>
+			lane.blocks.forEach((block, i) => {
+				if (!glide.includes(block.key)) return
+				target = Math.max(target, lane.anchors[i])
+				const rect = nodes.current.get(`${l}-${i}`)?.getBoundingClientRect()
+				if (!rect || rect.top < 0 || rect.bottom > window.innerHeight) hidden = true
+			}),
+		)
+		if (!hidden || target < 0) return
+		const from = window.scrollY
+		const to = Math.min(target * k, document.documentElement.scrollHeight - window.innerHeight)
+		if (to <= from) return
+		if (reducedMotion()) {
+			window.scrollTo({ top: to })
+			return
+		}
+		// Ungefär en halv skärmhöjd i sekunden, med mjuk start och mjukt slut.
+		const duration = Math.min(8000, Math.max(1200, ((to - from) / (window.innerHeight * 0.5)) * 1000))
+		const start = performance.now()
+		const stop = () => {
+			cancelAnimationFrame(gliding.current)
+			gliding.current = 0
+			for (const name of TAKE_OVER) window.removeEventListener(name, stop)
+		}
+		for (const name of TAKE_OVER) window.addEventListener(name, stop, { passive: true })
+		const step = (time: number) => {
+			const t = Math.min(1, Math.max(0, (time - start) / duration))
+			const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2
+			window.scrollTo({ top: from + (to - from) * eased })
+			if (t < 1) gliding.current = requestAnimationFrame(step)
+			else stop()
+		}
+		gliding.current = requestAnimationFrame(step)
+	}, [glide])
+	// Rullningen slutar om sidan lämnas mitt i.
+	useEffect(() => () => cancelAnimationFrame(gliding.current), [])
+
+	// Förhandsbilderna är filer i webbläsarens minne; de släpps när sidan lämnas.
+	const previews = useRef<Entry[]>([])
+	useEffect(() => {
+		previews.current = entries
+	}, [entries])
+	useEffect(
+		() => () =>
+			previews.current.forEach(entry => {
+				if (entry.file?.preview) URL.revokeObjectURL(entry.file.preview)
+			}),
+		[],
+	)
+
+	// Hur många bilder som laddas upp just nu, för menyordet.
+	const uploading = entries.filter(entry => entry.file && !entry.photo && !entry.file.error).length
 
 	// Inloggade kan släppa bilder var som helst på sidan. Räknaren håller reda på in- och
 	// utgångar över barnelement, så att släppytan inte blinkar när filen passerar en bild.
@@ -264,14 +482,14 @@ export function Knuff({
 			depth = Math.max(0, depth - 1)
 			if (depth === 0) setDragging(false)
 		}
-		const drop = async (event: DragEvent) => {
+		const drop = (event: DragEvent) => {
 			if (!carriesFiles(event)) return
 			depth = 0
 			setDragging(false)
 			// Släppt i lådans egen släppyta: den har redan tagit hand om filerna.
 			if (event.defaultPrevented) return
 			event.preventDefault()
-			await upload(Array.from(event.dataTransfer?.files ?? []), event.clientX, event.clientY)
+			void upload(Array.from(event.dataTransfer?.files ?? []))
 		}
 		window.addEventListener("dragenter", enter)
 		window.addEventListener("dragover", over)
@@ -285,26 +503,21 @@ export function Knuff({
 		}
 	}, [signedIn, upload])
 
-	// Medan en fil dras över sidan slår platsens våg om och om igen från mitten; medan den laddas
-	// upp visar platsen ringen i stället.
+	// Medan en fil dras över sidan slår platsens våg om och om igen från mitten.
 	useEffect(() => {
-		if (!ripple || !dragging) return
-		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+		if (!ripple || !dragging || reducedMotion()) return
 		const pulse = () => {
 			const node = placeRef.current
 			if (!node) return
 			const rect = node.getBoundingClientRect()
-			strike(node, PLACE_FILTER, rect.left + rect.width / 2, rect.top + rect.height / 2)
+			strike(node, PLACE_WAVE, rect.left + rect.width / 2, rect.top + rect.height / 2)
 		}
 		const timer = window.setInterval(pulse, PLACE_PULSE)
 		return () => window.clearInterval(timer)
 	}, [ripple, dragging])
 
-	const scale = viewport.width / layout.width
-	const end = Math.max(...lanes.map(lane => lane.anchors[lane.anchors.length - 1] ?? 0))
-
 	const place = useCallback(() => {
-		const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		const reduce = reducedMotion()
 		const s = window.scrollY / scale
 		const below = viewport.height / scale + 120
 		const { caption: CAPTION, gap: GAP, recoil: RECOIL, knockGrow: KNOCK_GROW } = layout
@@ -368,12 +581,77 @@ export function Knuff({
 	}, [place])
 
 	const sideways = `${SIDEWAYS} ${mobile ? "text-[16px]" : "text-[24px]"}`
+	const captionClass = mobile ? "mt-2 min-h-5 text-[14px] leading-5" : "mt-2.5 min-h-[22px] text-[16px] leading-[22px]"
 
 	function setNode(key: string) {
 		return (node: HTMLElement | null) => {
 			if (node) nodes.current.set(key, node)
 			else nodes.current.delete(key)
 		}
+	}
+
+	// Rutans bild och text, samma för en bild ur arkivet och en som läggs in.
+	function frame(block: Block, entry: Entry) {
+		const error = entry.file?.error ?? null
+		const pending = entry.photo === null
+		const preview = entry.file?.preview ?? null
+		const src = preview ?? (entry.photo ? fileProxyUrl(entry.photo.thumbnailUrl) : null)
+		const state = loaded[entry.key]
+		// Ringen medan bilden laddas upp, och medan bilden i rutan laddas.
+		const waiting = (pending && !error) || (src !== null && state === undefined)
+		const text = caption(entry)
+		return (
+			<>
+				<span className="relative block overflow-hidden bg-surface-2" style={{ height: block.size.h }}>
+					{waiting && <LoadingRing />}
+					{src && (
+						// The bucket is private, so files are read with the visitor's session; the image
+						// optimizer would fetch them without it.
+						// eslint-disable-next-line @next/next/no-img-element
+						<img
+							key={src}
+							// En bild som redan låg i cachen kan vara klar innan onLoad hinner sättas.
+							ref={img => {
+								if (!img) return
+								images.current.set(entry.key, img)
+								if (img.complete && img.naturalWidth) arrived(img, entry.key, false)
+							}}
+							src={src}
+							alt={pending ? "" : "Sigge"}
+							loading="eager"
+							decoding="async"
+							className={`absolute inset-0 size-full object-contain transition-opacity duration-500 ease-out motion-reduce:transition-none ${state !== "visad" ? "opacity-0" : pending ? "opacity-40" : "opacity-100"}`}
+							// Ingen våg medan en inlagd bild väntar; den kommer när bilden är sparad.
+							onLoad={event => arrived(event.currentTarget, entry.key, !pending)}
+							onError={() => {
+								// En förhandsbild webbläsaren inte kan visa (HEIC) ger plats åt miniatyren när
+								// bilden är sparad; en miniatyr som inte går att hämta lämnar ramen tom.
+								if (preview) {
+									URL.revokeObjectURL(preview)
+									setEntries(prev =>
+										prev.map(item =>
+											item.key === entry.key && item.file ? { ...item, file: { ...item.file, preview: null } } : item,
+										),
+									)
+									setLoaded(prev => {
+										const next = { ...prev }
+										delete next[entry.key]
+										return next
+									})
+								} else setLoaded(prev => ({ ...prev, [entry.key]: "saknas" }))
+							}}
+						/>
+					)}
+				</span>
+				{error ? (
+					<span role="alert" className={`block text-danger ${captionClass}`}>
+						{error}
+					</span>
+				) : (
+					<span className={`block ${captionClass}`}>{text}</span>
+				)}
+			</>
+		)
 	}
 
 	return (
@@ -383,96 +661,57 @@ export function Knuff({
 					className={`absolute left-0 top-0 origin-top-left ${mobile ? "w-[390px]" : "w-[1920px]"}`}
 					style={{ transform: `scale(${scale})`, height: viewport.height / scale }}>
 					{lanes.map((lane, l) =>
-						lane.blocks.map((block, i) => (
-							<div
-								key={block.key}
-								ref={setNode(`${l}-${i}`)}
-								className="absolute top-0"
-								style={{
-									left: lane.cx - block.size.w / 2,
-									width: block.size.w,
-									transform: `translateY(${lane.ceiling + lane.anchors[i]}px)`,
-								}}>
-								{block.photo ? (
-									<button
-										type="button"
-										onClick={() => setOpen(all.indexOf(block.photo!))}
-										onPointerEnter={event => {
-											if (!ripple || event.pointerType === "touch") return
-											if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-											// The wave bends the image only, so where it pulls in from past the edge the
-											// frame's own fill shows instead of the page.
-											const photo = event.currentTarget.querySelector("img")
-											if (photo) strike(photo, `nedslag-${block.photo!.id}`, event.clientX, event.clientY)
-										}}
-										aria-label={`Visa bilden större${caption(block.photo) ? `, ${caption(block.photo)}` : ""}`}
-										className="group relative block w-full cursor-zoom-in text-left focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus-ring">
-										<span className="relative block overflow-hidden bg-surface-2" style={{ height: block.size.h }}>
-											{/* The bucket is private, so files are streamed through /api/files with the
-											    visitor's session; the image optimizer would fetch them without it. */}
-											{/* Medan miniatyren laddas växer en ring från mitten, som vågen ritad som linje. */}
-											{!loaded[block.photo.id] && <LoadingRing />}
-											{/* eslint-disable-next-line @next/next/no-img-element */}
-											<img
-												// En bild som redan låg i cachen kan vara klar innan onLoad hinner sättas.
-												ref={img => {
-													if (img?.complete && img.naturalWidth) arrived(img, block.photo!.id, false)
-												}}
-												src={fileProxyUrl(block.photo.thumbnailUrl)}
-												alt="Sigge"
-												loading="eager"
-												decoding="async"
-												className={`absolute inset-0 size-full object-contain transition-opacity duration-500 ease-out motion-reduce:transition-none ${loaded[block.photo.id] === "visad" ? "opacity-100" : "opacity-0"}`}
-												onLoad={event => arrived(event.currentTarget, block.photo!.id, true)}
-												// En bild som inte gick att hämta ska inte snurra för alltid.
-												onError={() => setLoaded(prev => ({ ...prev, [block.photo!.id]: "saknas" }))}
-											/>
-										</span>
-										<span
-											className={`block ${mobile ? "mt-2 min-h-5 text-[14px] leading-5" : "mt-2.5 min-h-[22px] text-[16px] leading-[22px]"}`}>
-											{caption(block.photo)}
-										</span>
-									</button>
-								) : (
-									<>
-										{/* Platsen slås av samma våg som bilderna och sjunker som menyorden när en fil
-										    dras in; den släppta bilden tonar fram i den medan den laddas upp. */}
+						lane.blocks.map((block, i) => {
+							const entry = block.entry
+							return (
+								<div
+									key={block.key}
+									ref={setNode(`${l}-${i}`)}
+									className="absolute top-0"
+									style={{
+										left: lane.cx - block.size.w / 2,
+										width: block.size.w,
+										transform: `translateY(${lane.ceiling + lane.anchors[i]}px)`,
+									}}>
+									{entry?.photo ? (
+										<button
+											type="button"
+											onClick={() => setOpen(entry.key)}
+											onPointerEnter={event => {
+												if (!ripple || event.pointerType === "touch" || reducedMotion()) return
+												// The wave bends the image only, so where it pulls in from past the edge the
+												// frame's own fill shows instead of the page.
+												const img = images.current.get(entry.key)
+												if (img) strike(img, WAVES, event.clientX, event.clientY)
+											}}
+											aria-label={`Visa bilden större${caption(entry) ? `, ${caption(entry)}` : ""}`}
+											className="group relative block w-full cursor-zoom-in text-left focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus-ring">
+											{frame(block, entry)}
+										</button>
+									) : entry ? (
+										// En bild som läggs in, eller som inte gick att lägga in.
+										<div aria-busy={!entry.file?.error} className="relative block w-full">
+											{frame(block, entry)}
+										</div>
+									) : (
+										// Platsen slås av samma våg som bilderna och sjunker som menyorden när en fil dras in.
 										<span
 											ref={placeRef}
 											onPointerEnter={event => {
-												if (!ripple || event.pointerType === "touch") return
-												if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-												strike(event.currentTarget, PLACE_FILTER, event.clientX, event.clientY)
+												if (!ripple || event.pointerType === "touch" || reducedMotion()) return
+												strike(event.currentTarget, PLACE_WAVE, event.clientX, event.clientY)
 											}}
-											className={`relative block transition-[top] duration-150 ease-out motion-reduce:transition-none ${dragging || dropping ? "top-2" : "top-0"}`}>
+											className={`relative block transition-[top] duration-150 ease-out motion-reduce:transition-none ${dragging ? "top-2" : "top-0"}`}>
 											<UploadDrawer
-												label={dropping ? "Lägger in bilden" : dragging ? "Släpp bilden" : "Lägg in en bild"}
+												label={dragging ? "Släpp bilderna" : "Lägg in en bild"}
 												onSelect={files => void upload(files)}
-												triggerClassName={`block cursor-pointer border-2 text-accent ${mobile ? "h-[266px] w-[200px] text-[18px]" : "h-[360px] w-[270px] text-[22px]"} transition-colors duration-150 hover:bg-accent-wash focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus-ring motion-reduce:transition-none ${dragging || dropping ? "border-accent bg-accent-wash" : "border-field-border bg-transparent"}`}
+												triggerClassName={`block cursor-pointer border-2 text-accent ${mobile ? "h-[266px] w-[200px] text-[18px]" : "h-[360px] w-[270px] text-[22px]"} transition-colors duration-150 hover:bg-accent-wash focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus-ring motion-reduce:transition-none ${dragging ? "border-accent bg-accent-wash" : "border-field-border bg-transparent"}`}
 											/>
-											{preview && (
-												// eslint-disable-next-line @next/next/no-img-element
-												<img
-													src={preview}
-													alt=""
-													// Ett format webbläsaren inte kan visa (HEIC) ger ingen trasig bild; ringen syns ändå.
-													onError={() => setPreview(null)}
-													className="pointer-events-none absolute inset-0 size-full object-contain opacity-40 transition-opacity duration-500 ease-out starting:opacity-0 motion-reduce:transition-none"
-												/>
-											)}
-											{dropping && <LoadingRing />}
 										</span>
-										{dropError && (
-											<span
-												role="alert"
-												className={`block text-danger ${mobile ? "mt-2 w-[200px] text-[14px] leading-5" : "mt-2.5 w-[270px] text-[16px] leading-[22px]"}`}>
-												{dropError}
-											</span>
-										)}
-									</>
-								)}
-							</div>
-						)),
+									)}
+								</div>
+							)
+						}),
 					)}
 
 					<nav aria-label="Meny">
@@ -491,8 +730,17 @@ export function Knuff({
 						<div className={`absolute flex flex-col ${mobile ? "right-3 top-3 gap-4" : "right-8 top-6 gap-8"}`}>
 							{signedIn ? (
 								<>
+									{/* Medan bilder laddas upp hänger ordet nedsänkt som vid hovring och säger hur
+									    många, så att uppladdningen syns även när rutorna inte gör det. */}
 									<UploadDrawer
-										triggerClassName={`${HANG} ${sideways} cursor-pointer`}
+										label={
+											uploading === 0
+												? "Lägg in en bild"
+												: uploading === 1
+													? "Lägger in bilden"
+													: `Lägger in ${uploading} bilder`
+										}
+										triggerClassName={`${HANG} ${sideways} cursor-pointer ${uploading > 0 ? "top-2!" : ""}`}
 										onSelect={files => void upload(files)}
 									/>
 									<button
@@ -513,48 +761,57 @@ export function Knuff({
 						</div>
 					</nav>
 				</div>
+				{(notice || loadError) && (
+					<div role="alert" className="absolute inset-x-0 bottom-4 px-4 text-center text-[16px] leading-[22px] text-danger">
+						{notice && <p>{notice}</p>}
+						{loadError && <p>{loadError}</p>}
+					</div>
+				)}
 			</div>
 			{/* One wave filter per photo: a neutral grey under the ring map, which bends the photo. */}
 			{ripple && (
 				<svg aria-hidden="true" width="0" height="0" className="absolute">
-					{[...all.map(photo => `nedslag-${photo.id}`), PLACE_FILTER].map(id => {
-						return (
-							<filter
-								key={id}
-								id={id}
-								x="0"
-								y="0"
-								width="1"
-								height="1"
-								primitiveUnits="userSpaceOnUse"
-								colorInterpolationFilters="sRGB">
-								<feFlood floodColor="rgb(128,128,128)" result="stilla" />
-								<feImage id={`${id}-ring`} href={ripple} preserveAspectRatio="none" result="ring" />
-								<feComposite in="ring" in2="stilla" operator="over" result="karta" />
-								<feDisplacementMap
-									id={`${id}-bend`}
-									in="SourceGraphic"
-									in2="karta"
-									scale="0"
-									xChannelSelector="R"
-									yChannelSelector="G"
-								/>
-							</filter>
-						)
-					})}
+					{[...WAVES, ...PLACE_WAVE].map(id => (
+						<filter
+							key={id}
+							id={id}
+							x="0"
+							y="0"
+							width="1"
+							height="1"
+							primitiveUnits="userSpaceOnUse"
+							colorInterpolationFilters="sRGB">
+							<feFlood floodColor="rgb(128,128,128)" result="stilla" />
+							<feImage id={`${id}-ring`} href={ripple} preserveAspectRatio="none" result="ring" />
+							<feComposite in="ring" in2="stilla" operator="over" result="karta" />
+							<feDisplacementMap
+								id={`${id}-bend`}
+								in="SourceGraphic"
+								in2="karta"
+								scale="0"
+								xChannelSelector="R"
+								yChannelSelector="G"
+							/>
+						</filter>
+					))}
 				</svg>
 			)}
-			{open !== null && (
+			{open !== null && gallery.some(entry => entry.key === open) && (
 				<Lightbox
-					images={all.map(photo => photo.url)}
-					captions={all.map(photo => caption(photo) ?? "")}
-					index={open}
+					images={gallery.map(entry => entry.photo!.url)}
+					captions={gallery.map(entry => caption(entry) ?? "")}
+					index={gallery.findIndex(entry => entry.key === open)}
 					onClose={() => setOpen(null)}
-					onNavigate={setOpen}
+					onNavigate={index => setOpen(gallery[index]?.key ?? null)}
 				/>
 			)}
 		</div>
 	)
+}
+
+// Ett giltigt datum ur EXIF, eller null.
+function validDate(value: unknown): Date | null {
+	return value instanceof Date && !Number.isNaN(value.getTime()) ? value : null
 }
 
 // Menu items hang from the top edge and hang 8 px lower under the pointer; the pseudo-element keeps
@@ -572,7 +829,7 @@ function LoadingRing() {
 	)
 }
 
-// Lådan stängs så fort bilderna är valda, så att uppladdningen syns i platsen på sidan.
+// Lådan stängs så fort bilderna är valda, så att uppladdningen syns i rutorna på sidan.
 function UploadDrawer({
 	triggerClassName,
 	label = "Lägg in en bild",

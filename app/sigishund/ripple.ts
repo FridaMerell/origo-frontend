@@ -42,18 +42,26 @@ export function rippleMap(): string {
 	return mapUrl
 }
 
-const running = new Map<string, number>()
+// Vilken ruta varje filter går genom just nu, och dess animation.
+const running = new Map<string, { frame: HTMLElement; raf: number }>()
+let turn = 0
 
 /**
- * Runs the wave on `frame` from the point (`clientX`, `clientY`), through the filter `filterId`.
- * The filter is only on the frame while the wave runs, so a photo at rest is drawn untouched.
+ * Runs the wave on `frame` from the point (`clientX`, `clientY`), through one of the filters in
+ * `pool`. The filter is only on the frame while the wave runs, so a photo at rest is drawn
+ * untouched. Filtren turas om, så att sidan har ett fast antal i stället för ett per bild; en ruta
+ * mitt i en våg börjar om i samma filter, och en annan ruta som filtret lånas från släpper det.
  */
-export function strike(frame: HTMLElement, filterId: string, clientX: number, clientY: number) {
+export function strike(frame: HTMLElement, pool: readonly string[], clientX: number, clientY: number) {
+	const filterId = [...running].find(([, run]) => run.frame === frame)?.[0] ?? pool[turn++ % pool.length]
 	const ring = document.getElementById(`${filterId}-ring`)
 	const bend = document.getElementById(`${filterId}-bend`)
 	if (!ring || !bend) return
 	const previous = running.get(filterId)
-	if (previous) cancelAnimationFrame(previous)
+	if (previous) {
+		cancelAnimationFrame(previous.raf)
+		if (previous.frame !== frame) previous.frame.style.filter = ""
+	}
 
 	// The page is scaled, so screen px are turned into the frame's own px.
 	const rect = frame.getBoundingClientRect()
@@ -78,11 +86,11 @@ export function strike(frame: HTMLElement, filterId: string, clientX: number, cl
 		ring.setAttribute("height", String(side))
 		bend.setAttribute("scale", String(DEPTH * (1 - t) ** 1.5))
 		if (t < 1) {
-			running.set(filterId, requestAnimationFrame(step))
+			running.set(filterId, { frame, raf: requestAnimationFrame(step) })
 		} else {
 			running.delete(filterId)
 			frame.style.filter = ""
 		}
 	}
-	running.set(filterId, requestAnimationFrame(step))
+	running.set(filterId, { frame, raf: requestAnimationFrame(step) })
 }

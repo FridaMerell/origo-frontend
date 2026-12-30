@@ -188,7 +188,7 @@ export type SeriesStatus = {
   ready: number
   failed: number
   preparing: number
-  not_preloaded: number
+  too_many: number
   years: number[]
 }
 

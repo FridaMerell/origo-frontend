@@ -30,11 +30,24 @@ export function withUrls({ path, thumbnail_path, ...photo }: ApiPhoto): SiggePho
 	return { ...photo, url: storageUrlForKey(path), thumbnailUrl: storageUrlForKey(thumbnail_path) }
 }
 
-/** A random selection of photos, without the day's photo, for the start page. */
-export const getRandomSiggePhotos = cache(async (count: number): Promise<SiggePhoto[]> => {
-	const result = await fetchPage<ApiPhoto>(PHOTOS, { ordning: "slump", page: 1, page_size: count })
-	return result.results.map(withUrls)
-})
+// Hur många bilder ur arkivet som hämtas åt gången: först på startsidan, sedan när man rullar.
+export const SELECTION = 12
+
+/**
+ * En sida ur arkivet i slumpad ordning, utan dagens bild, för startsidan. Samma frö ger samma
+ * ordning på varje sida, så att fler kan hämtas när man rullar utan att någon bild kommer två
+ * gånger. Startsidan är publik, så sidorna hämtas också utan inloggning.
+ */
+export const getRandomSiggePhotos = cache(
+	async (seed: number, page: number, count: number): Promise<{ photos: SiggePhoto[]; more: boolean }> => {
+		const result = await fetchPage<ApiPhoto>(
+			PHOTOS,
+			{ ordning: "slump", fro: seed, page, page_size: count },
+			{ allowAnonymous: true },
+		)
+		return { photos: result.results.map(withUrls), more: result.next !== null }
+	},
+)
 
 export const getPhotoOfTheDay = cache(async (): Promise<PhotoOfTheDay | null> => {
 	// Smeknamnet skickas bara till inloggade.

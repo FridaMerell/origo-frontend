@@ -79,7 +79,9 @@ function errorText(error: unknown) {
 
 // Bladen förbereds i bakgrunden runt husen; läget frågas om bara medan
 // något blad i utsnittet förbereds.
-const SERIES_POLL_MS = 10000
+// Hur länge kartan väntar innan den frågar igen medan blad hämtas till servern:
+// glesare för varje gång, sedan varannan minut. Ett blad tar tiotals sekunder.
+const SERIES_POLL_MS = [20000, 40000, 80000, 120000]
 
 type SeriesState =
   | { kind: "checking" }
@@ -121,13 +123,13 @@ function SeriesProgress({ state, label }: { state: SeriesState; label: string })
   if (status.preparing > 0) {
     return (
       <Waiting>
-        {status.ready} av {blad(status.total)} klara, resten fylls i av sig själv.
+        {status.ready} av {blad(status.total)} klara, resten hämtas nu och fylls i av sig själv.
       </Waiting>
     )
   }
   // Allt i utsnittet syns: inget att säga.
   const sentences = [
-    status.not_preloaded > 0 && `${blad(status.not_preloaded)} här visas inte; bladen hämtas bara inom en mil från husen.`,
+    status.too_many > 0 && `${blad(status.too_many)} här är inte hämtade än. Zooma in, så hämtas bladen.`,
     status.failed > 0 && `${blad(status.failed)} gick inte att läsa.`,
   ].filter(Boolean)
   return sentences.length ? <p className="text-sm text-text">{sentences.join(" ")}</p> : null
@@ -159,6 +161,9 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
   const [seriesState, setSeriesState] = useState<SeriesState | null>(null)
   const pending = useRef<{ timer?: number; controller?: AbortController }>({})
   const loaded = useRef<Bbox | null>(null)
+  // Om något blad hämtades till servern vid förra svaret: blir det klart medan
+  // kartan flyttas läses lagret om vid nästa svar, också i ett nytt utsnitt.
+  const fetching = useRef(false)
 
   // En kartserie: rutorna läses färdiga ur backenden och ändras aldrig för en
   // adress, så kartan hämtar dem inte om när den flyttas. Bara när ett blad
@@ -173,24 +178,38 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
     }
     const controller = new AbortController()
     let timer: number | undefined
+    let waits = 0
     let shownReady: number | null = null
+    // Nästa fråga, glesare för varje gång; medan fliken är dold väntar den tills
+    // fliken syns igen.
+    const later = () => {
+      const delay = SERIES_POLL_MS[Math.min(waits, SERIES_POLL_MS.length - 1)]
+      waits += 1
+      timer = window.setTimeout(() => {
+        if (document.visibilityState === "visible") check()
+        else document.addEventListener("visibilitychange", check, { once: true, signal: controller.signal })
+      }, delay)
+    }
     const check = () => {
       getSeriesStatus(series, viewBbox, seriesYear, controller.signal)
         .then((status) => {
           setSeriesState({ kind: "status", series, status })
-          if (shownReady !== null && status.ready > shownReady) {
+          // Rutorna som redan är klara kommer ur webbläsarens cache när lagret
+          // läses om; bara de nya hämtas.
+          if (fetching.current && status.ready > 0 && (shownReady === null || status.ready > shownReady)) {
             setOverlay((current) =>
               current?.kind === "tiles" && current.series === series ? { ...current } : current,
             )
           }
           shownReady = status.ready
-          if (status.preparing > 0) timer = window.setTimeout(check, SERIES_POLL_MS)
+          fetching.current = status.preparing > 0
+          if (status.preparing > 0) later()
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return
           if (error instanceof HistoricalSourceError && error.status === 503) {
             setSeriesState({ kind: "indexing" })
-            timer = window.setTimeout(check, SERIES_POLL_MS)
+            later()
             return
           }
           setSeriesState({ kind: "error", message: errorText(error) })

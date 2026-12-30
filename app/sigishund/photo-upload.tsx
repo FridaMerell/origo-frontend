@@ -4,33 +4,16 @@ import { FileUpload, type UploadedFile } from "@/app/components/ui/FileUpload"
 import type { SiggePhoto } from "@/app/lib/dal/sigishund"
 import { createSiggePhoto } from "./_actions"
 
-/**
- * Sparar uppladdade bilder med deras miniatyrer. Ger de sparade bilderna, och felet att visa
- * eller null när alla sparades.
- */
-export async function saveSiggePhotos(
-	uploaded: UploadedFile[],
-): Promise<{ photos: SiggePhoto[]; error: string | null }> {
-	const results = await Promise.all(
-		uploaded.map(file =>
-			file.thumbnailUrl
-				? createSiggePhoto(file.url, file.thumbnailUrl)
-				: Promise.resolve({ ok: false, error: "Miniatyren saknas.", photo: undefined }),
-		),
-	)
-	const photos = results.flatMap(result => (result.photo ? [result.photo] : []))
-	const failed = results.filter(result => !result.ok)
-	return {
-		photos,
-		error:
-			failed.length > 0
-				? `${failed.length} av ${uploaded.length} bilder kunde inte sparas: ${failed[0].error ?? "okänt fel"}`
-				: null,
-	}
+/** Sparar en uppladdad bild med dess miniatyr och ger den sparade bilden; kastar felet annars. */
+export async function saveSiggePhoto(uploaded: UploadedFile): Promise<SiggePhoto> {
+	if (!uploaded.thumbnailUrl) throw new Error("Miniatyren saknas.")
+	const result = await createSiggePhoto(uploaded.url, uploaded.thumbnailUrl)
+	if (!result.photo) throw new Error(result.error ?? "Bilden kunde inte sparas.")
+	return result.photo
 }
 
 /**
- * Lådan väljer bara bilderna; sidan laddar upp dem i den tomma platsen, där uppladdningen syns.
+ * Lådan väljer bara bilderna; sidan laddar upp dem där man står, var och en i sin egen ruta.
  */
 export function PhotoUpload({ onSelect }: { onSelect: (files: File[]) => void }) {
 	return <FileUpload folder="sigishund" files={[]} onChange={() => {}} accept="image/*" onSelect={onSelect} />

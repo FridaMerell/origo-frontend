@@ -140,6 +140,21 @@ export function Knuff({
 		}
 	}, [queue])
 
+	// Vilka miniatyrer som har laddats; de andra visar ringen.
+	const [loaded, setLoaded] = useState<Record<number, boolean>>({})
+
+	// En miniatyr är på plats: ringen slutar, och bilden tonar fram medan en våg går genom den från
+	// mitten. En bild som redan låg i cachen visas direkt, utan våg.
+	function arrived(img: HTMLImageElement, id: number, wave: boolean) {
+		if (!img.naturalWidth || !img.naturalHeight) return
+		const aspect = img.naturalWidth / img.naturalHeight
+		setAspects(prev => (prev[id] === aspect ? prev : { ...prev, [id]: aspect }))
+		setLoaded(prev => (prev[id] ? prev : { ...prev, [id]: true }))
+		if (!wave || !ripple || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+		const rect = img.getBoundingClientRect()
+		strike(img, `nedslag-${id}`, rect.left + rect.width / 2, rect.top + rect.height / 2)
+	}
+
 	const caption = (photo: SiggePhoto) => {
 		const date = taken[photo.id]
 		return date ? takenCaption(date) : null
@@ -250,9 +265,10 @@ export function Knuff({
 		}
 	}, [signedIn, upload])
 
-	// Medan en fil dras över sidan eller laddas upp slår platsens våg om och om igen från mitten.
+	// Medan en fil dras över sidan slår platsens våg om och om igen från mitten; medan den laddas
+	// upp visar platsen ringen i stället.
 	useEffect(() => {
-		if (!ripple || !(dragging || dropping)) return
+		if (!ripple || !dragging) return
 		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
 		const pulse = () => {
 			const node = placeRef.current
@@ -262,7 +278,7 @@ export function Knuff({
 		}
 		const timer = window.setInterval(pulse, PLACE_PULSE)
 		return () => window.clearInterval(timer)
-	}, [ripple, dragging, dropping])
+	}, [ripple, dragging])
 
 	const scale = viewport.width / layout.width
 	const end = Math.max(...lanes.map(lane => lane.anchors[lane.anchors.length - 1] ?? 0))
@@ -374,20 +390,22 @@ export function Knuff({
 										<span className="relative block overflow-hidden bg-surface-2" style={{ height: block.size.h }}>
 											{/* The bucket is private, so files are streamed through /api/files with the
 											    visitor's session; the image optimizer would fetch them without it. */}
+											{/* Medan miniatyren laddas växer en ring från mitten, som vågen ritad som linje. */}
+											{!loaded[block.photo.id] && <LoadingRing />}
 											{/* eslint-disable-next-line @next/next/no-img-element */}
 											<img
-												src={fileProxyUrl(block.photo.url)}
+												// En bild som redan låg i cachen kan vara klar innan onLoad hinner sättas.
+												ref={img => {
+													if (img?.complete && img.naturalWidth) arrived(img, block.photo!.id, false)
+												}}
+												src={fileProxyUrl(block.photo.thumbnailUrl)}
 												alt="Sigge"
 												loading="eager"
 												decoding="async"
-												className="absolute inset-0 size-full object-contain"
-												onLoad={event => {
-													const img = event.currentTarget
-													const id = block.photo!.id
-													if (!img.naturalWidth || !img.naturalHeight) return
-													const aspect = img.naturalWidth / img.naturalHeight
-													setAspects(prev => (prev[id] === aspect ? prev : { ...prev, [id]: aspect }))
-												}}
+												className={`absolute inset-0 size-full object-contain transition-opacity duration-500 ease-out motion-reduce:transition-none ${loaded[block.photo.id] ? "opacity-100" : "opacity-0"}`}
+												onLoad={event => arrived(event.currentTarget, block.photo!.id, true)}
+												// En bild som inte gick att hämta ska inte snurra för alltid.
+												onError={() => setLoaded(prev => ({ ...prev, [block.photo!.id]: true }))}
 											/>
 										</span>
 										<span
@@ -420,6 +438,7 @@ export function Knuff({
 													className="pointer-events-none absolute inset-0 size-full object-contain opacity-40 transition-opacity duration-500 ease-out starting:opacity-0 motion-reduce:transition-none"
 												/>
 											)}
+											{dropping && <LoadingRing />}
 										</span>
 										{dropError && (
 											<span
@@ -521,6 +540,15 @@ export function Knuff({
 const HANG =
 	"relative top-0 no-underline transition-[top] duration-150 ease-out before:absolute before:inset-x-0 before:-top-2 before:h-2 before:content-[''] hover:top-2 focus-visible:top-2 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus-ring motion-reduce:transition-none motion-reduce:hover:top-0 motion-reduce:focus-visible:top-0"
 const SIDEWAYS = "whitespace-nowrap leading-[1.6] text-accent hover:text-accent-hover [writing-mode:vertical-rl]"
+
+// Väntan: en tunn ring som växer från ramens mitt ut mot kanterna och tonar bort, om och om igen.
+function LoadingRing() {
+	return (
+		<span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center motion-reduce:hidden">
+			<span className="block aspect-square w-1/2 animate-ping rounded-full border border-accent" />
+		</span>
+	)
+}
 
 // Lådan stängs så fort bilderna är valda, så att uppladdningen syns i platsen på sidan.
 function UploadDrawer({

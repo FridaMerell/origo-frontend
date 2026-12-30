@@ -5,6 +5,8 @@ import type { Map as MaplibreMap } from "maplibre-gl"
 import { type GeodataBlock, type GeodataSourceKey, type GeodataSources, getGeodataBlockSource, getGeodataBlocks } from "@/app/lib/geodata"
 import type { BuildingFeature, HydrographyFeature, LandCoverMapFeature, RoadFeature } from "@/app/lib/land-cover"
 
+
+
 const SOURCES = ["land_cover", "hydrography", "roads", "buildings"] as const satisfies readonly GeodataSourceKey[]
 // While a block in view is still being fetched in the background.
 const POLL_MS = 4000
@@ -87,7 +89,7 @@ export function useGeodataView(map: MaplibreMap | null, mapReady: number): Geoda
         const loaded = await Promise.all(stored.map((block) => Promise.all(SOURCES.map((source) => loadSource(block, source)))))
         if (signal.aborted) return
         shownKey = key
-        const sources = (index: number) => loaded.flatMap((perBlock) => perBlock[index]!.features)
+                const sources = (index: number) => loaded.flatMap<GeodataSources[GeodataSourceKey]["features"][number]>((perBlock) => perBlock[index]!.features)
         setView({
           landCover: sources(0) as LandCoverMapFeature[],
           hydrography: sources(1) as HydrographyFeature[],

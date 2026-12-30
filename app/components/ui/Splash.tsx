@@ -323,7 +323,7 @@ function CaelusSpinner() {
 	)
 }
 
-const SPINNERS: Record<SplashTenant, () => ReactElement> = {
+const SPINNERS: Record<SplashTenant, (props: { size?: number }) => ReactElement> = {
 	origo: OrigoSpinner,
 	verso: VersoSpinner,
 	flux: FluxSpinner,

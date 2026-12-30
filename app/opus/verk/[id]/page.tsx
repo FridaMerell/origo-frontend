@@ -38,11 +38,14 @@ export default async function WorkPage({
 	searchParams,
 }: {
 	params: Promise<{ id: number }>
-	/** `enhet`: öppna vid den textenheten (t.ex. från bokmärkessidan) i stället för läspositionen. */
-	searchParams: Promise<{ enhet?: string }>
+	/**
+	 * `enhet`: öppna vid den textenheten (t.ex. från bokmärkessidan) i stället för läspositionen.
+	 * `utgava`: läs bara den utgåvan, som en bok.
+	 */
+	searchParams: Promise<{ enhet?: string; utgava?: string }>
 }) {
 	const { id } = await params
-	const { enhet } = await searchParams
+	const { enhet, utgava } = await searchParams
 	const focusUnit = enhet && /^\d+$/.test(enhet) ? Number(enhet) : undefined
 	// Ett verk som inte finns (eller inte är synligt) ger 404 från API:t: visa not-found, inte en kraschsida.
 	const user = await getCurrentUser()
@@ -62,15 +65,20 @@ export default async function WorkPage({
 	const alignmentSet = alignmentSets[0] ?? null
 	// Med en enda utgåva finns inget att jämföra: den läses som en bok, ett kapitel åt gången.
 	const isBook = reading.editions.length === 1
-	const matrix = alignmentSet
-		? await alignmentSetApi.matrix(
-				alignmentSet.id,
-				0,
-				isBook ? BOOK_CHUNK_SIZE : PAGE_SIZE,
-				focusUnit ? undefined : "reading",
-				focusUnit,
-			)
-		: null
+	const focus = focusUnit ? undefined : "reading"
+	// En vald utgåva av flera läses också som en bok. Har den ingen text (eller ingen kolumn i
+	// setet än) visas alla utgåvor som vanligt.
+	const chosenEdition = isBook ? undefined : reading.editions.find(edition => String(edition.id) === utgava)
+	const chosenMatrix =
+		alignmentSet && chosenEdition
+			? await alignmentSetApi.matrix(alignmentSet.id, 0, BOOK_CHUNK_SIZE, focus, focusUnit, chosenEdition.id)
+			: null
+	const chosen = chosenEdition && chosenMatrix && chosenMatrix.rows.length > 0 ? chosenEdition : undefined
+	const matrix = chosen
+		? chosenMatrix
+		: alignmentSet
+			? await alignmentSetApi.matrix(alignmentSet.id, 0, isBook ? BOOK_CHUNK_SIZE : PAGE_SIZE, focus, focusUnit)
+			: null
 	// Bokmärken hör till en edition (den första kolumnen, samma referens som läspositionen).
 	const referenceEditionId = matrix?.versions[0]?.text_version
 	const bookmarks = referenceEditionId ? await listBookmarks(referenceEditionId) : []
@@ -133,7 +141,17 @@ export default async function WorkPage({
 				</h1>
 				<div className={"mt-6 flex flex-wrap items-center gap-2"}>
 					{reading.editions.map((edition, i) => {
-						return <Indexes workId={work.id} edition={edition} key={i} color={EDITION_COLORS[i]} hasText={hasText(i)} />
+						const canChoose = !isBook && hasText(i) && edition.id !== chosen?.id
+						return (
+							<Indexes
+								workId={work.id}
+								edition={edition}
+								key={i}
+								color={EDITION_COLORS[i]}
+								hasText={hasText(i)}
+								bookHref={canChoose ? `/verk/${work.id}?utgava=${edition.id}` : undefined}
+							/>
+						)
 					})}
 					<BookmarksList bookmarks={workBookmarks} />
 					<AddEdition workId={work.id} />
@@ -146,6 +164,25 @@ export default async function WorkPage({
 				</div>
 			</section>
 	)
+
+	const chosenInfo = editions.find(edition => edition.id === chosen?.id)
+	if (chosenInfo && matrix) {
+		return (
+			<OpusReadingProvider readingProgress={reading} ownGlossaries={ownGlossaries}>
+				<BookReader
+					// En annan utgåva är en annan bok: börja om med dess text.
+					key={chosenInfo.id}
+					workId={work.id}
+					title={`${work.title} · ${chosenInfo.title}`}
+					initial={matrix}
+					initialBookmarks={bookmarks}
+					edition={chosenInfo}
+					titlePage={titlePage}
+					oneOfMany={{ position: focusUnit ? null : reading.position }}
+				/>
+			</OpusReadingProvider>
+		)
+	}
 
 	// En utgåva utan text (eller vars läsvy inte är förberedd) visar titelbladet, där man importerar.
 	if (isBook && matrix && matrix.rows.length > 0 && !needsBootstrap) {

@@ -568,9 +568,22 @@ export type ReadingGloss = {
    Läsning
    ========================================================================== */
 
-export type ReadingProgressInput = {
+/**
+ * Läspositionen, eller stycket som läses i någon av verkets utgåvor (`unit` i `alignment_set`);
+ * servern räknar då om det till positionen.
+ */
+export type ReadingProgressInput =
+  | { position: number; character_index?: Nullable<number> }
+  | { unit: Id; alignment_set: Id };
+
+/** Svaret när läspositionen sparas. */
+export type ReadingProgress = {
+  id: Id;
+  user: User["id"];
+  work: Id;
   position: number;
-  character_index?: Nullable<number>;
+  character_index: Nullable<number>;
+  updated_at: ISODateTime;
 };
 
 /** GET /reading-progress/ (list/retrieve): a reading position and where it points. */

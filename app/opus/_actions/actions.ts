@@ -92,6 +92,7 @@ import type {
 	WorkContributorCreate,
 	WorkContributorFilters,
 	WorkContributorUpdate,
+	ReadingProgress,
 	ReadingProgressInput,
 	ReadingProgressOverview,
 	WorkReadingResponse,
@@ -200,11 +201,12 @@ export const alignmentSetApi = {
 	/**
 	 * Det parallella rutnätet: rader med en cell per edition, fönstrat med `offset` och `limit`.
 	 * `unit` hoppar till raden för ett visst stycke eller kapitel (i vilken utgåva det än tillhör)
-	 * och tar då över `focus`.
+	 * och tar då över `focus`. `edition` ger bara den utgåvans text, utan luckor; tomt rutnät om
+	 * utgåvan inte hör till setet.
 	 */
-	matrix: cache((id: number, offset: number, limit: number, focus?: "reading", unit?: number) =>
+	matrix: cache((id: number, offset: number, limit: number, focus?: "reading", unit?: number, edition?: number) =>
 		request<AlignmentMatrix>(
-			`/alignment-sets/${id}/matrix/?offset=${offset}&limit=${limit}${focus ? `&focus=${focus}` : ""}${unit ? `&unit=${unit}` : ""}`,
+			`/alignment-sets/${id}/matrix/?offset=${offset}&limit=${limit}${focus ? `&focus=${focus}` : ""}${unit ? `&unit=${unit}` : ""}${edition ? `&edition=${edition}` : ""}`,
 		),
 	),
 	/** Kastar alla luckor och sammanslagningar (och rader från den äldre editorn). */
@@ -427,7 +429,7 @@ export const readingProgressApi = {
 		request<WorkReadingResponse>(`/read/${workId}/`),
 	),
 	update: (workId: number, data: ReadingProgressInput) =>
-		request<WorkReadingResponse>(`/read/${workId}/progress/`, {
+		request<ReadingProgress>(`/read/${workId}/progress/`, {
 			method: "PUT",
 			body: JSON.stringify(data),
 		}),

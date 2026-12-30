@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import type { FeatureCollection } from "geojson"
 import type { FilterSpecification, GeoJSONSource, Map as MaplibreMap, RasterTileSource } from "maplibre-gl"
 import { Button } from "@/app/components/ui/Button"
@@ -26,6 +26,8 @@ type Props = {
   overlayOpacity: number
   /** Orter, lämningar eller kyrkor hämtas. */
   busy: boolean
+  /** Kontroller som står i kartans nederkant, så att sidan inte hoppar när de kommer och går. */
+  controls?: ReactNode
   onViewChange: (view: HistoricalMapView) => void
   onSelect: (selection: HistoricalMapSelection) => void
   className?: string
@@ -366,8 +368,10 @@ function addLayers(map: MaplibreMap, element: Element, props: Props) {
 }
 
 export function HistoricalMap(props: Props) {
-  const { places, sites, year, overlay, overlayOpacity, busy, className = "" } = props
+  const { places, sites, year, overlay, overlayOpacity, busy, controls, className = "" } = props
   const [tilesLoading, setTilesLoading] = useState(false)
+  // Bakgrundskartans stil hämtas innan något syns: så länge står ett laddningsläge.
+  const [ready, setReady] = useState(false)
   const node = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MaplibreMap | null>(null)
   const latest = useRef(props)
@@ -407,7 +411,10 @@ export function HistoricalMap(props: Props) {
       if (rethemeQueued) retheme()
       map.touchZoomRotate.disableRotation()
       map.on("style.load", () => addLayers(map, element, latest.current))
-      map.once("load", () => latest.current.onViewChange(viewOf(map)))
+      map.once("load", () => {
+        setReady(true)
+        latest.current.onViewChange(viewOf(map))
+      })
       map.on("moveend", () => latest.current.onViewChange(viewOf(map)))
       // Flygfotorutorna kan ta sekunder: spinnern står tills kartan är klar.
       map.on("dataloading", (event) => {
@@ -459,7 +466,8 @@ export function HistoricalMap(props: Props) {
     shownOverlay.current = overlay
     const source = map.getSource(OVERLAY) as RasterTileSource | undefined
     if (overlay?.kind === "tiles" && previous?.kind === "tiles" && previous.title === overlay.title && source?.setTiles) {
-      // Samma kartserie med fler klara blad: bara rutorna hämtas om, lagret står kvar.
+      // Samma kartserie, annat år eller ett blad som blivit klart: lagret står
+      // kvar och rutorna läses om; de som inte ändrats kommer ur webbläsarens cache.
       source.setTiles([`${window.location.origin}${overlay.tiles}`])
       return
     }
@@ -481,15 +489,21 @@ export function HistoricalMap(props: Props) {
       {/* MapLibres egen CSS ger behållaren position: relative (olagrad, vinner över
           Tailwinds absolute), så storleken måste komma från höjd och bredd. */}
       <div ref={node} className="h-full w-full" />
-      {(busy || (tilesLoading && overlay)) && (
+      {(!ready || busy || (tilesLoading && overlay)) && (
         <div className="absolute left-3 top-3 rounded border border-border bg-surface px-2.5 py-1.5">
-          <Loading label={tilesLoading && overlay ? `Hämtar ${overlay.title.toLowerCase()}…` : "Hämtar…"} />
+          <Loading
+            label={!ready ? "Hämtar kartan…" : tilesLoading && overlay ? `Hämtar ${overlay.title.toLowerCase()}…` : "Hämtar…"}
+          />
         </div>
       )}
-      <div className="absolute right-3 top-3 flex flex-col gap-1">
-        <Button type="button" variant="secondary" size="sm" className="justify-center px-2.5" aria-label="Zooma in" onClick={() => mapRef.current?.zoomIn()}>+</Button>
-        <Button type="button" variant="secondary" size="sm" className="justify-center px-2.5" aria-label="Zooma ut" onClick={() => mapRef.current?.zoomOut()}>−</Button>
+      {/* På mobilen tumstora och isär, så att fel knapp inte trycks. */}
+      <div className="absolute right-3 top-3 flex flex-col gap-2 sm:gap-1">
+        <Button type="button" variant="secondary" size="sm" className="size-10 justify-center px-0 sm:size-auto sm:px-2.5" aria-label="Zooma in" onClick={() => mapRef.current?.zoomIn()}>+</Button>
+        <Button type="button" variant="secondary" size="sm" className="size-10 justify-center px-0 sm:size-auto sm:px-2.5" aria-label="Zooma ut" onClick={() => mapRef.current?.zoomOut()}>−</Button>
       </div>
+      {controls && (
+        <div className="absolute inset-x-3 bottom-3 rounded border border-border bg-surface px-3 py-2">{controls}</div>
+      )}
     </div>
   )
 }

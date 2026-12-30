@@ -42,7 +42,7 @@ const OpusShell = ({ initialMode, children }: { initialMode: ColorMode | null; c
 						Opus <span className='text-text-faint'>·</span> ORIGO{" "}
 						{ORIGO_VERSION}
 					</p>
-					<nav aria-label='Systerplatser' className='flex items-center gap-4'>
+					<nav aria-label='Systerplatser' className='flex flex-wrap items-center justify-center gap-x-4 gap-y-2'>
 						{APP_LINKS.filter(site => site.id !== "opus").map(site => (
 							<a
 								key={site.id}

@@ -54,7 +54,7 @@ export default function ApsisShell({ initialMode, children }: { initialMode: Col
           <p>
             Apsis <span className="text-text-faint">·</span> ORIGO {ORIGO_VERSION}
           </p>
-          <nav aria-label="Systerplatser" className="flex items-center gap-4">
+          <nav aria-label="Systerplatser" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             {APP_LINKS.filter((site) => site.id !== "apsis").map((site) => (
               <a
                 key={site.id}

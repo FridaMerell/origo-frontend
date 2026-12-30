@@ -162,37 +162,58 @@ export type SheetOverlay =
       maxzoom: number
       /** Satt för en kartserie vars blad förbereds i backenden. */
       series?: MapSeries
+      /** Kartseriens valda år; null är varje blads äldsta upplaga. */
+      year?: number | null
     }
 
-/** Lantmäteriets kartserier som läggs ut blad för blad. */
+/**
+ * Lantmäteriets kartserier som läggs ut blad för blad. maxzoom är den högsta
+ * rutzoom backenden sparar för serien; längre in förstorar kartan själv.
+ */
 export const MAP_SERIES = [
-  { key: "haradsekonomiska", label: "Häradsekonomiska kartan" },
-  { key: "ekonomiska", label: "Ekonomiska kartan" },
-  { key: "generalstabskartan", label: "Generalstabskartan" },
+  { key: "haradsekonomiska", label: "Häradsekonomiska kartan", maxzoom: 15 },
+  { key: "ekonomiska", label: "Ekonomiska kartan", maxzoom: 15 },
+  { key: "generalstabskartan", label: "Generalstabskartan", maxzoom: 13 },
 ] as const
 
 export type MapSeries = (typeof MAP_SERIES)[number]["key"]
 
-/** Läget för utsnittets kartblad i en serie. */
-export type SeriesStatus = { total: number; ready: number; failed: number; preparing: number; years: string[] }
+/**
+ * Läget för de blad utsnittet visar i en serie för det valda året:
+ * klara, misslyckade, under förberedelse och inte förladdade här (bladen
+ * förladdas runt husen). years är alla upplagors år i utsnittet.
+ */
+export type SeriesStatus = {
+  total: number
+  ready: number
+  failed: number
+  preparing: number
+  not_preloaded: number
+  years: number[]
+}
 
-export const getSeriesStatus = (series: MapSeries, bbox: Bbox, signal?: AbortSignal) =>
-  request<SeriesStatus>({ resource: "series-status", series, bbox: bboxParam(bbox) }, signal)
+export const getSeriesStatus = (series: MapSeries, bbox: Bbox, year: number | null, signal?: AbortSignal) =>
+  request<SeriesStatus>(
+    { resource: "series-status", series, bbox: bboxParam(bbox), ...(year !== null ? { year: String(year) } : {}) },
+    signal,
+  )
 
 /**
- * En kartserie som rutlager. version ändras när fler blad blivit klara, så att
- * kartan hämtar om rutorna.
+ * En kartserie som rutlager, som den såg ut ett år: varje blad i sin senaste
+ * upplaga till och med året. Rutorna ändras aldrig för en adress, så
+ * webbläsaren behåller dem.
  */
-export function seriesOverlay(series: MapSeries, version: number): SheetOverlay {
-  const label = MAP_SERIES.find((item) => item.key === series)?.label ?? series
+export function seriesOverlay(series: MapSeries, year: number | null): SheetOverlay {
+  const item = MAP_SERIES.find((entry) => entry.key === series)
   return {
     kind: "tiles",
-    title: label,
-    tiles: `/api/historical/series/${series}/{z}/{x}/{y}?v=${version}`,
+    title: item?.label ?? series,
+    tiles: `/api/historical/series/${series}/{z}/{x}/{y}${year !== null ? `?year=${year}` : ""}`,
     tileSize: 512,
     minzoom: 11,
-    maxzoom: 17,
+    maxzoom: item?.maxzoom ?? 15,
     series,
+    year,
   }
 }
 
@@ -202,10 +223,10 @@ export function seriesOverlay(series: MapSeries, version: number): SheetOverlay 
  */
 export const NATIONWIDE_ORTHOPHOTO_LAYERS = ["1960", "1975"]
 
-/** "1995" → "1995", "2003-farg" → "2003 färg", "2004-ir" → "2004 IR". */
+/** "1995" → "1995", "2003-farg" → "2003 färg", "2004-ir" → "2004 infraröd". */
 export function orthophotoLabel(layer: string) {
   const [year, kind] = layer.split("-")
-  return kind === "farg" ? `${year} färg` : kind === "ir" ? `${year} IR` : year
+  return kind === "farg" ? `${year} färg` : kind === "ir" ? `${year} infraröd` : year
 }
 
 /** Ortofotolagren med foton runt punkten, i årsordning. */

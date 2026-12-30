@@ -65,7 +65,7 @@ export default function TempusShell({ initialMode, children }: { initialMode: Co
           <p className="font-mono">
             Tempus <span className="text-text-faint">·</span> ORIGO {process.env.NEXT_PUBLIC_ORIGO_VERSION}
           </p>
-          <nav aria-label="Systerplatser" className="flex items-center gap-4">
+          <nav aria-label="Systerplatser" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             {APP_LINKS.filter((site) => site.id !== "tempus").map((site) => (
               <a
                 key={site.id}

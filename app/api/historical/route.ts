@@ -48,11 +48,15 @@ const runeImages = (params: URLSearchParams) => {
   return id ? HISTORICAL_ENDPOINTS.runeImages(id, params.get("page") ?? "1") : null
 }
 
-// Hur många av utsnittets kartblad i en serie som är förberedda.
+// Läget för de kartblad i en serie som utsnittet visar för ett år.
 const seriesStatus = (params: URLSearchParams) => {
   const series = params.get("series")
   const bbox = params.get("bbox")
-  return series && bbox ? `${HISTORICAL_ENDPOINTS.seriesStatus(series)}?${new URLSearchParams({ bbox })}` : null
+  if (!series || !bbox) return null
+  const query = new URLSearchParams({ bbox })
+  const year = params.get("year")
+  if (year) query.set("year", year)
+  return `${HISTORICAL_ENDPOINTS.seriesStatus(series)}?${query}`
 }
 
 const RESOURCES: Record<string, (params: URLSearchParams) => string | null> = {

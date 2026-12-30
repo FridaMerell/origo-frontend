@@ -12,11 +12,18 @@ import {
 	type SyntheticEvent,
 	type TouchEvent,
 } from "react"
-import { BookmarkIcon, EllipsisIcon } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { ArrowLeftIcon, ArrowRightIcon, BookmarkIcon, EllipsisIcon } from "lucide-react"
 import type { AlignmentMatrix, Bookmark, Id } from "@/app/lib/dal/opus"
 import { Button } from "@/app/components/ui/Button"
 import { Drawer, useDrawerClose } from "@/app/components/ui/Drawer"
-import { focusOnUnit, loadAlignmentRows, updateReadingPosition } from "../../../_actions/alignment-actions"
+import { readStored, writeStored } from "@/app/lib/use-stored"
+import {
+	focusOnUnit,
+	loadAlignmentRows,
+	updateReadingPosition,
+	updateReadingUnit,
+} from "../../../_actions/alignment-actions"
 import { deleteAnnotation, updateAnnotation } from "../../../_actions/annotation-actions"
 import { useKeepPosition } from "../../../_state/opus-context"
 import { requestUnitNavigation, useUnitNavigationListener } from "../../../_state/unit-navigation"
@@ -37,6 +44,10 @@ const TAP_EDGE = 0.2
 /** Ett tryck: högst så långt rört (pixlar) och så länge nedtryckt (ms). Längre är att markera text. */
 const TAP_MOVE = 10
 const TAP_TIME = 300
+/** Styrplatta: så lång paus (ms) mellan rörelserna betyder att ett nytt svep börjar. */
+const WHEEL_PAUSE = 150
+/** Efter så lång tid (ms) kan en rörelse som tar fart igen vara ett nytt svep, trots efterrullning. */
+const WHEEL_AGAIN = 400
 
 /** Styckena i en laddad text, i läsordning. Verket har en utgåva, alltså en cell per rad. */
 const unitsOf = (matrix: AlignmentMatrix) => matrix.rows.flatMap(row => row.cells[0]?.units ?? [])
@@ -72,9 +83,28 @@ function Chapters({ chapters, current }: { chapters: EditionInfo["chapters"]; cu
 }
 
 /**
- * Läsvyn för ett verk med en enda utgåva: löpande text i skärmstora sidor, som i en bok.
- * Titelbladet (utgåvan, bokmärken, inställningar) och redigeringen (jämförelsevyns rader) ligger
- * bakom var sitt val. Texten hämtas ett kapitel i taget.
+ * Stycket man läste senast i en av flera utgåvor. Verkets läsposition räknas i den första utgåvans
+ * numrering, så text som den utgåvan saknar går inte att peka ut där; webbläsaren minns därför
+ * stycket, tillsammans med positionen det motsvarade.
+ */
+const placeKey = (editionId: Id) => `opus-book-place-${editionId}`
+
+/** Det sparade stycket, om läspositionen inte har flyttats sedan dess (i en annan vy eller enhet). */
+function storedPlace(editionId: Id, position: number): Id | null {
+	try {
+		const value = JSON.parse(readStored(placeKey(editionId)) ?? "")
+		return value?.position === position && typeof value.unit === "number" ? value.unit : null
+	} catch {
+		return null
+	}
+}
+
+/**
+ * Läsvyn för en utgåva: löpande text i skärmstora sidor, som i en bok. Titelbladet (utgåvan,
+ * bokmärken, inställningar) ligger bakom ett val. Texten hämtas ett kapitel i taget.
+ *
+ * I ett verk med en enda utgåva ligger redigeringen (jämförelsevyns rader) i menyn. Är boken en av
+ * flera utgåvor (`oneOfMany`) leder menyn i stället till jämförelsevyn med alla.
  */
 export default function BookReader({
 	workId,
@@ -83,6 +113,7 @@ export default function BookReader({
 	initialBookmarks,
 	edition,
 	titlePage,
+	oneOfMany,
 }: {
 	workId: Id
 	title: string
@@ -90,7 +121,12 @@ export default function BookReader({
 	initialBookmarks: Bookmark[]
 	edition: EditionInfo
 	titlePage: ReactNode
+	/** `position`: läspositionen boken öppnades vid; null när ett visst stycke efterfrågades. */
+	oneOfMany?: { position: number | null }
 }) {
+	const router = useRouter()
+	/** Med flera utgåvor hämtas bara den här utgåvans text. */
+	const onlyEdition = oneOfMany ? edition.id : undefined
 	const [shown, setShown] = useState<Shown>(() => ({ matrix: initial, landing: atRow(initial, initial.focus_row) }))
 	const [view, setView] = useState<"text" | "title">("text")
 	/** Raderna som redigeras; null när man läser. */
@@ -148,7 +184,7 @@ export default function BookReader({
 		// Servern svarar med hela det textavsnitt som raden ligger i.
 		const row = direction === 1 ? matrix.offset + matrix.rows.length : matrix.offset - 1
 		void load(
-			() => loadAlignmentRows(setId, row, BOOK_CHUNK_SIZE),
+			() => loadAlignmentRows(setId, row, BOOK_CHUNK_SIZE, onlyEdition),
 			() => (direction === 1 ? "start" : "end"),
 			"Kunde inte hämta nästa del av texten. Försök bläddra igen.",
 		)
@@ -160,32 +196,76 @@ export default function BookReader({
 		topUnitRef.current = topUnitId
 	}, [topUnitId])
 	const { offset } = matrix
+	const samePlace = useCallback(
+		(): Landing => (topUnitRef.current === undefined ? "start" : { unit: topUnitRef.current }),
+		[],
+	)
 	const reload = useCallback(async () => {
 		await load(
-			() => loadAlignmentRows(setId, offset, BOOK_CHUNK_SIZE),
-			() => (topUnitRef.current === undefined ? "start" : { unit: topUnitRef.current }),
+			() => loadAlignmentRows(setId, offset, BOOK_CHUNK_SIZE, onlyEdition),
+			samePlace,
 			"Ändringen är sparad, men texten kunde inte hämtas om. Ladda om sidan.",
 		)
-	}, [load, setId, offset])
+	}, [load, setId, offset, onlyEdition, samePlace])
+
+	/** Jämförelsevyn med alla utgåvor, vid stycket. */
+	const showAllEditions = (unitId: Id) => router.push(`/verk/${workId}?enhet=${unitId}`)
 
 	// Ett kapitel eller bokmärke valt i en lista. När man redigerar tar jämförelsevyn emot det.
 	useUnitNavigationListener(async unitId => {
 		if (editing) return
-		setView("text")
+		let elsewhere = false
 		await load(
 			async () => {
-				const next = await focusOnUnit(setId, unitId, BOOK_CHUNK_SIZE)
-				if (next.focus_row == null) throw new Error("Stycket har ingen text i utgåvan.")
+				const next = await focusOnUnit(setId, unitId, BOOK_CHUNK_SIZE, onlyEdition)
+				if (next.focus_row == null) {
+					// Titelbladets listor har även de andra utgåvornas kapitel och bokmärken.
+					elsewhere = oneOfMany !== undefined && !edition.chapters.some(chapter => chapter.id === unitId)
+					if (elsewhere) return matrix
+					throw new Error("Stycket har ingen text i utgåvan.")
+				}
 				return next
 			},
-			next => atRow(next, next.focus_row),
+			next => (elsewhere ? samePlace() :atRow(next, next.focus_row)),
 			"Kunde inte öppna kapitlet. Det kan sakna text i utgåvan.",
 		)
+		if (elsewhere) showAllEditions(unitId)
+		else setView("text")
 	})
+
+	// En av flera utgåvor: tillbaka till exakt det stycke man läste, om webbläsaren minns det.
+	const returnToPlace = useEffectEvent(() => {
+		if (!oneOfMany || oneOfMany.position === null) return
+		const unit = storedPlace(edition.id, oneOfMany.position)
+		if (unit === null || unit === topUnitId) return
+		if (units.some(item => item.id === unit)) {
+			setShown({ matrix, landing: { unit } })
+			return
+		}
+		void load(
+			async () => {
+				const next = await focusOnUnit(setId, unit, BOOK_CHUNK_SIZE, onlyEdition)
+				// Stycket kan ha tagits bort: stanna vid serverns läsposition.
+				return next.focus_row == null ? matrix : next
+			},
+			next => (next === matrix ? samePlace() : atRow(next, next.focus_row)),
+			"Kunde inte öppna boken där du var senast.",
+		)
+	})
+	useEffect(() => {
+		// Efter första mätningen av sidorna, så att sidan man står på är känd.
+		const frame = window.requestAnimationFrame(() => returnToPlace())
+		return () => window.cancelAnimationFrame(frame)
+	}, [])
 
 	// Sparar läspositionen när man har bläddrat; att bara öppna boken flyttar den inte.
 	const savedUnit = useRef<Id | undefined>(undefined)
 	const topPosition = topUnit?.position
+	const savePlace = useEffectEvent(async (unitId: Id, position: number) => {
+		if (!oneOfMany) return updateReadingPosition(workId, position)
+		const saved = await updateReadingUnit(workId, setId, unitId)
+		writeStored(placeKey(edition.id), JSON.stringify({ unit: unitId, position: saved }))
+	})
 	useEffect(() => {
 		if (topUnitId === undefined || topPosition === undefined || editing) return
 		if (savedUnit.current === undefined || keepPosition) {
@@ -195,13 +275,13 @@ export default function BookReader({
 		if (savedUnit.current === topUnitId) return
 		const timer = window.setTimeout(() => {
 			savedUnit.current = topUnitId
-			updateReadingPosition(workId, topPosition).catch(cause => {
+			savePlace(topUnitId, topPosition).catch(cause => {
 				console.error("Opus: läspositionen kunde inte sparas", cause)
 				setError("Läspositionen kunde inte sparas.")
 			})
 		}, 500)
 		return () => window.clearTimeout(timer)
-	}, [topUnitId, topPosition, workId, keepPosition, editing])
+	}, [topUnitId, topPosition, keepPosition, editing])
 
 	const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
 		if (view !== "text" || editing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
@@ -218,6 +298,39 @@ export default function BookReader({
 		window.addEventListener("keydown", listener)
 		return () => window.removeEventListener("keydown", listener)
 	}, [])
+
+	// Styrplatta: ett svep i sidled bläddrar en sida. Efterrullningen från samma svep räknas inte.
+	const surfaceRef = useRef<HTMLDivElement>(null)
+	const wheel = useRef({ sum: 0, last: 0, time: 0, turnedAt: null as number | null })
+	const onWheel = useEffectEvent((event: WheelEvent) => {
+		if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
+		// Annars scrollar webbläsaren i sidled eller går bakåt i historiken.
+		event.preventDefault()
+		const state = wheel.current
+		const size = Math.abs(event.deltaX)
+		const paused = event.timeStamp - state.time > WHEEL_PAUSE
+		const again = state.turnedAt !== null && event.timeStamp - state.turnedAt > WHEEL_AGAIN && size > state.last + 4
+		if (paused || again) {
+			state.sum = 0
+			state.turnedAt = null
+		}
+		state.time = event.timeStamp
+		state.last = size
+		if (state.turnedAt !== null) return
+		state.sum += event.deltaX
+		if (Math.abs(state.sum) < SWIPE) return
+		state.turnedAt = event.timeStamp
+		if (!document.querySelector("[data-word-panel]")) turn(state.sum > 0 ? 1 : -1)
+	})
+	const isEditing = editing !== null
+	useEffect(() => {
+		const surface = surfaceRef.current
+		if (!surface) return
+		const listener = (event: WheelEvent) => onWheel(event)
+		// React lyssnar passivt på wheel, och då går scrollen inte att stoppa.
+		surface.addEventListener("wheel", listener, { passive: false })
+		return () => surface.removeEventListener("wheel", listener)
+	}, [isEditing])
 
 	const touchStart = useRef<{ x: number; y: number; time: number } | null>(null)
 	const pageRef = useRef<HTMLDivElement>(null)
@@ -249,7 +362,7 @@ export default function BookReader({
 		const { clientX, clientY } = event.changedTouches[0]
 		const dx = clientX - start.x
 		const dy = clientY - start.y
-		if (Math.abs(dx) > SWIPE && Math.abs(dx) > 1.5 * Math.abs(dy)) turn(dx < 0 ? 1 : -1)
+		if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(dy)) turn(dx < 0 ? 1 : -1)
 		else if (
 			Math.hypot(dx, dy) < TAP_MOVE &&
 			event.timeStamp - start.time < TAP_TIME &&
@@ -331,7 +444,7 @@ export default function BookReader({
 			<>
 				<ParallelReader workId={workId} initial={editing} initialBookmarks={initialBookmarks} editions={[edition]} />
 				{/* Fast nedtill: raderna öppnas nedrullade till stället man läste. */}
-				<div className='sticky bottom-0 z-30 -mx-4 flex items-center justify-between gap-4 border-t border-border bg-bg px-4 py-3 md:-mx-20 md:px-20'>
+				<div className='sticky bottom-0 z-30 -mx-4 flex items-center justify-between gap-4 border-t border-border bg-bg px-4 py-3 min-[769px]:-mx-20 min-[769px]:px-20'>
 					{errorLine || <p className='font-display text-lg text-text'>Redigera texten</p>}
 					<Button size='sm' disabled={busy} onClick={stopEditing}>
 						Tillbaka till boken
@@ -393,7 +506,13 @@ export default function BookReader({
 									disabled: notes.length === 0,
 									onSelect: () => setNotesOpen(true),
 								},
-								{ label: "Redigera texten", onSelect: startEditing },
+								oneOfMany
+									? {
+											label: "Visa alla utgåvor",
+											disabled: topUnitId === undefined,
+											onSelect: () => topUnitId !== undefined && showAllEditions(topUnitId),
+										}
+									: { label: "Redigera texten", onSelect: startEditing },
 							]}
 						/>
 					</div>
@@ -406,9 +525,12 @@ export default function BookReader({
 
 			{view === "title" && <div className='pt-2'>{titlePage}</div>}
 
-			{/* Ytan går ut i sidans marginaler, som också går att klicka i. */}
+			{/* Ytan går ut i sidans marginaler, som också går att klicka i. Marginalen byter vid samma
+			    bredd som `container` (över 768 px), annars blir sidan bredare än skärmen. touch-none:
+			    webbläsaren ska inte ta över svepet för att scrolla. */}
 			<div
-				className={`-mx-4 min-h-0 flex-1 touch-pan-y px-4 md:-mx-20 md:px-20 ${view === "text" ? "" : "hidden"}`}
+				ref={surfaceRef}
+				className={`-mx-4 min-h-0 flex-1 touch-none px-4 min-[769px]:-mx-20 min-[769px]:px-20 ${view === "text" ? "" : "hidden"}`}
 				onPointerDownCapture={() => {
 					panelWasOpen.current = document.querySelector("[data-word-panel]") !== null
 				}}
@@ -439,8 +561,13 @@ export default function BookReader({
 
 			{view === "text" && (
 				<nav aria-label='Sidor' className='flex items-center justify-between gap-3 py-2'>
-					<Button variant='ghost' size='sm' className='-ml-3' disabled={isFirst || busy} onClick={() => turn(-1)}>
-						<span aria-hidden className='text-2xl leading-none'>‹</span>
+					<Button variant='ghost' size='sm' className='group -ml-3' disabled={isFirst || busy} onClick={() => turn(-1)}>
+						<ArrowLeftIcon
+							aria-hidden
+							size={24}
+							strokeWidth={1.5}
+							className='text-primary transition-transform duration-300 group-enabled:group-hover:-translate-x-1'
+						/>
 						<span className='sr-only sm:not-sr-only'>Föregående</span>
 					</Button>
 					<p className='min-w-0 text-center text-sm text-text-muted'>
@@ -451,9 +578,14 @@ export default function BookReader({
 							</span>
 						)}
 					</p>
-					<Button variant='ghost' size='sm' className='-mr-3' disabled={isLast || busy} onClick={() => turn(1)}>
+					<Button variant='ghost' size='sm' className='group -mr-3' disabled={isLast || busy} onClick={() => turn(1)}>
 						<span className='sr-only sm:not-sr-only'>Nästa</span>
-						<span aria-hidden className='text-2xl leading-none'>›</span>
+						<ArrowRightIcon
+							aria-hidden
+							size={24}
+							strokeWidth={1.5}
+							className='text-primary transition-transform duration-300 group-enabled:group-hover:translate-x-1'
+						/>
 					</Button>
 				</nav>
 			)}

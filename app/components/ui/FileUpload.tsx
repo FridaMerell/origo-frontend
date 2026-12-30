@@ -18,6 +18,8 @@ type FileUploadProps = {
   uploadUrl?: string
   /** Generates and uploads a thumbnail before the original image. */
   thumbnailOptions?: ThumbnailOptions
+  /** Tar emot de valda filerna i stället för att ladda upp dem själv. */
+  onSelect?: (files: File[]) => void
   className?: string
 }
 
@@ -29,6 +31,7 @@ export function FileUpload({
   accept,
   uploadUrl = "/api/upload",
   thumbnailOptions,
+  onSelect,
   className = "",
 }: FileUploadProps) {
   const [uploading, setUploading] = useState(false)
@@ -39,6 +42,10 @@ export function FileUpload({
   async function uploadFiles(fileList: FileList) {
     const selected = multiple ? Array.from(fileList) : Array.from(fileList).slice(0, 1)
     if (selected.length === 0) return
+    if (onSelect) {
+      onSelect(selected)
+      return
+    }
 
     setUploading(true)
     setError(null)

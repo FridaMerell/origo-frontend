@@ -11,13 +11,19 @@ import type { AlignmentMatrix, AlignmentShiftAction, Id } from "@/app/lib/dal/op
 
 type Window = { offset: number; limit: number }
 
-export async function loadAlignmentRows(setId: Id, offset: number, limit: number): Promise<AlignmentMatrix> {
-	return alignmentSetApi.matrix(setId, offset, limit)
+/** `editionId`: bara den utgåvans text (radnumren räknas då inom utgåvan). */
+export async function loadAlignmentRows(
+	setId: Id,
+	offset: number,
+	limit: number,
+	editionId?: Id,
+): Promise<AlignmentMatrix> {
+	return alignmentSetApi.matrix(setId, offset, limit, undefined, undefined, editionId)
 }
 
 /** Hoppar till raden för ett stycke eller kapitel (t.ex. valt i en utgåvas kapitelindex). */
-export async function focusOnUnit(setId: Id, unitId: Id, limit: number): Promise<AlignmentMatrix> {
-	return alignmentSetApi.matrix(setId, 0, limit, undefined, unitId)
+export async function focusOnUnit(setId: Id, unitId: Id, limit: number, editionId?: Id): Promise<AlignmentMatrix> {
+	return alignmentSetApi.matrix(setId, 0, limit, undefined, unitId, editionId)
 }
 
 export async function resetAlignment(setId: Id, window: Window): Promise<AlignmentMatrix> {
@@ -62,6 +68,14 @@ export async function autoMatchAlignmentChapters(setId: Id, window: Window): Pro
  */
 export async function updateReadingPosition(workId: Id, position: number): Promise<void> {
 	await readingProgressApi.update(workId, { position })
+}
+
+/**
+ * Sparar läspositionen när en av flera utgåvor läses: servern räknar om stycket till verkets
+ * gemensamma position, som returneras.
+ */
+export async function updateReadingUnit(workId: Id, setId: Id, unitId: Id): Promise<number> {
+	return (await readingProgressApi.update(workId, { unit: unitId, alignment_set: setId })).position
 }
 
 /**

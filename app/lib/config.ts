@@ -90,8 +90,8 @@ export const HISTORICAL_ENDPOINTS = {
   orthophoto: (layer: string, z: string, x: string, y: string) =>
     `/api/historical-maps/orthophoto/${encodeURIComponent(layer)}/${z}/${x}/${y}.jpg`,
   orthophotoLayers: "/api/historical-maps/orthophoto/layers/",
-  seriesTile: (series: string, z: string, x: string, y: string) =>
-    `/api/historical-maps/series/${encodeURIComponent(series)}/${z}/${x}/${y}.png`,
+  seriesTile: (series: string, z: string, x: string, y: string, year: string | null) =>
+    `/api/historical-maps/series/${encodeURIComponent(series)}/${z}/${x}/${y}.webp${year ? `?year=${year}` : ""}`,
   seriesStatus: (series: string) => `/api/historical-maps/series/${encodeURIComponent(series)}/status/`,
   sites: "/api/heritage-sites/",
   photos: "/api/heritage-photos/",

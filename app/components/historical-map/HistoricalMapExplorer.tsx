@@ -1,9 +1,10 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Range } from "@/app/components/form/Field"
 import { Button } from "@/app/components/ui/Button"
 import { Drawer } from "@/app/components/ui/Drawer"
+import { VersoSpinner } from "@/app/components/ui/Splash"
 import {
   earliestMapYear,
   getHeritageSites,
@@ -14,6 +15,7 @@ import {
   getSeriesStatus,
   HistoricalSourceError,
   MAP_SERIES,
+  type MapSeries,
   seriesOverlay,
   type SeriesStatus,
   NATIONWIDE_ORTHOPHOTO_LAYERS,
@@ -22,6 +24,7 @@ import {
   type HeritageSite,
   type HistoricalPlace,
   type SheetOverlay,
+  type Bbox,
 } from "@/app/lib/historical-maps"
 import { ChoiceChip } from "./ChoiceChip"
 import { Loading } from "./Loading"
@@ -30,6 +33,22 @@ import { HistoricalMap, type HistoricalMapSelection, type HistoricalMapView } fr
 import { ParishPhotos } from "./ParishPhotos"
 
 const MIN_DATA_ZOOM = 12
+/**
+ * En rad val med sin etikett. På mobilen står etiketten still och valen
+ * rullar i sidled (som tidslinjens rader) ut till skärmkanten, utan
+ * rullningslist och tonade mot kanten, så att det syns att det finns fler;
+ * bredare bryts raden.
+ */
+function ChipRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="flex items-center gap-2">
+      <span className="w-16 shrink-0 text-sm text-text-muted sm:w-auto">{label}</span>
+      <div className="-mr-4 flex min-w-0 items-center gap-2 overflow-x-auto pr-4 [mask-image:linear-gradient(to_right,black_80%,transparent)] [scrollbar-width:none] sm:mr-0 sm:flex-wrap sm:overflow-visible sm:pr-0 sm:[mask-image:none]">
+        {children}
+      </div>
+    </div>
+  )
+}
 const VIEW_DELAY_MS = 400
 // Samma rutnät som backendens sockenuppslag: små panoreringar ger samma punkt.
 const PHOTO_GRID_DEGREES = 0.01
@@ -39,44 +58,79 @@ function photoPointOf([west, south, east, north]: HistoricalMapView["bbox"]) {
   return { lon: snap((west + east) / 2), lat: snap((south + north) / 2) }
 }
 
+// Hur mycket större än utsnittet punkterna hämtas, per sida och i andel av utsnittet.
+const AREA_PADDING = 0.25
+
+function padded([west, south, east, north]: Bbox): Bbox {
+  const width = (east - west) * AREA_PADDING
+  const height = (north - south) * AREA_PADDING
+  return [west - width, south - height, east + width, north + height]
+}
+
+function contains(outer: Bbox, inner: Bbox) {
+  return outer[0] <= inner[0] && outer[1] <= inner[1] && outer[2] >= inner[2] && outer[3] >= inner[3]
+}
+
 function errorText(error: unknown) {
   if (error instanceof HistoricalSourceError && error.status === 413) return "Zooma in."
   if (error instanceof HistoricalSourceError && error.status === 429) return "För många anrop, försök igen."
   return error instanceof Error ? error.message : "Kunde inte hämtas."
 }
 
-const SERIES_POLL_MS = 3000
+// Bladen förbereds i bakgrunden runt husen; läget frågas om bara medan
+// något blad i utsnittet förbereds.
+const SERIES_POLL_MS = 10000
 
-type SeriesState = { kind: "checking" } | { kind: "status"; status: SeriesStatus } | { kind: "error"; message: string }
+type SeriesState =
+  | { kind: "checking" }
+  /** Backendens bladregister läses in (503); läget frågas om tills det är klart. */
+  | { kind: "indexing" }
+  | { kind: "status"; series: MapSeries; status: SeriesStatus }
+  | { kind: "error"; message: string }
 
-function seriesErrorText(error: unknown) {
-  if (error instanceof HistoricalSourceError && error.status === 413) return "Zooma in för att hämta kartbladen."
-  if (error instanceof HistoricalSourceError && error.status === 503) return "Kartbladens register läses in, försök igen om en stund."
-  return errorText(error)
+const blad = (count: number) => `${count} blad`
+
+/** Ett läge som väntar, i flera rader: spinnern står vid första raden. */
+function Waiting({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="flex items-start gap-2 text-sm text-text">
+      <span className="mt-px shrink-0">
+        <VersoSpinner size={18} />
+      </span>
+      <span>{children}</span>
+    </p>
+  )
 }
 
-/** Hur långt förberedelsen av utsnittets kartblad har kommit. */
-function SeriesProgress({ state }: { state: SeriesState }) {
-  if (state.kind === "checking") return <Loading />
-  if (state.kind === "error") return <span className="text-sm text-danger">{state.message}</span>
-  const { status } = state
-  if (status.total === 0) {
+/**
+ * Läget för de kartblad utsnittet visar, i hela meningar: vad som syns, vad
+ * som inte gör det och varför, och om kartan fylls i av sig själv.
+ */
+function SeriesProgress({ state, label }: { state: SeriesState; label: string }) {
+  if (state.kind === "checking") return <Loading label={`Kollar ${label.toLowerCase()} här…`} />
+  if (state.kind === "indexing") {
     return (
-      <span className="text-sm text-text-muted">
-        Lantmäteriets öppna data har inga blad av kartan här; serien täcker inte hela landet.
-      </span>
+      <Waiting>{label} visas om några minuter, när bladregistret är inläst.</Waiting>
     )
   }
-  const years = status.years.join(", ")
-  if (status.preparing > 0) {
-    return <Loading label={`Kartbladen hämtas, ${status.ready} av ${status.total} klara…`} />
+  if (state.kind === "error") return <p className="text-sm text-danger">{label} kunde inte visas: {state.message}</p>
+  const { status } = state
+  if (status.total === 0) {
+    return <p className="text-sm text-text">{label} finns inte här: Lantmäteriets öppna data täcker inte hela landet.</p>
   }
-  return (
-    <span className="text-sm text-text-muted">
-      {years}
-      {status.failed > 0 && ` · ${status.failed} blad kunde inte läsas`}
-    </span>
-  )
+  if (status.preparing > 0) {
+    return (
+      <Waiting>
+        {status.ready} av {blad(status.total)} klara, resten fylls i av sig själv.
+      </Waiting>
+    )
+  }
+  // Allt i utsnittet syns: inget att säga.
+  const sentences = [
+    status.not_preloaded > 0 && `${blad(status.not_preloaded)} här visas inte; bladen hämtas bara inom en mil från husen.`,
+    status.failed > 0 && `${blad(status.failed)} gick inte att läsa.`,
+  ].filter(Boolean)
+  return sentences.length ? <p className="text-sm text-text">{sentences.join(" ")}</p> : null
 }
 
 function yearRange(places: HistoricalPlace[]) {
@@ -104,11 +158,14 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
   const [viewBbox, setViewBbox] = useState<HistoricalMapView["bbox"] | null>(null)
   const [seriesState, setSeriesState] = useState<SeriesState | null>(null)
   const pending = useRef<{ timer?: number; controller?: AbortController }>({})
+  const loaded = useRef<Bbox | null>(null)
 
-  // En kartserie: backenden förbereder utsnittets blad ett i taget. Läget
-  // frågas om var tredje sekund tills alla är klara, och rutorna hämtas om
-  // varje gång fler blad blivit klara.
+  // En kartserie: rutorna läses färdiga ur backenden och ändras aldrig för en
+  // adress, så kartan hämtar dem inte om när den flyttas. Bara när ett blad
+  // som förbereds blir klart medan utsnittet visas läses lagret om; de klara
+  // rutorna kommer då ur webbläsarens cache.
   const series = overlay?.kind === "tiles" ? overlay.series : undefined
+  const seriesYear = overlay?.kind === "tiles" ? (overlay.year ?? null) : null
   useEffect(() => {
     if (!series || !viewBbox) {
       setSeriesState(null)
@@ -116,31 +173,39 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
     }
     const controller = new AbortController()
     let timer: number | undefined
-    let shownReady = -1
+    let shownReady: number | null = null
     const check = () => {
-      getSeriesStatus(series, viewBbox, controller.signal)
+      getSeriesStatus(series, viewBbox, seriesYear, controller.signal)
         .then((status) => {
-          setSeriesState({ kind: "status", status })
-          if (status.ready !== shownReady) {
-            shownReady = status.ready
+          setSeriesState({ kind: "status", series, status })
+          if (shownReady !== null && status.ready > shownReady) {
             setOverlay((current) =>
-              current?.kind === "tiles" && current.series === series ? seriesOverlay(series, status.ready) : current,
+              current?.kind === "tiles" && current.series === series ? { ...current } : current,
             )
           }
+          shownReady = status.ready
           if (status.preparing > 0) timer = window.setTimeout(check, SERIES_POLL_MS)
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return
-          setSeriesState({ kind: "error", message: seriesErrorText(error) })
+          if (error instanceof HistoricalSourceError && error.status === 503) {
+            setSeriesState({ kind: "indexing" })
+            timer = window.setTimeout(check, SERIES_POLL_MS)
+            return
+          }
+          setSeriesState({ kind: "error", message: errorText(error) })
         })
     }
-    setSeriesState({ kind: "checking" })
+    // Seriens förra läge står kvar medan utsnittet frågas om.
+    setSeriesState((current) =>
+      (current?.kind === "status" && current.series === series) || current?.kind === "indexing" ? current : { kind: "checking" },
+    )
     check()
     return () => {
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [series, viewBbox])
+  }, [series, seriesYear, viewBbox])
 
   // Årgångarna utöver 1960 och 1975 täcker bara delar av landet; backenden
   // svarar vilka som har foton här. Utan svar står de rikstäckande kvar.
@@ -174,31 +239,48 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
           ? current
           : point,
       )
+      // Punkterna hämtas för ett område något större än utsnittet och hämtas
+      // inte om så länge utsnittet ligger inom det.
+      const loadedArea = loaded.current
+      if (loadedArea && contains(loadedArea, view.bbox)) {
+        setBusy(false)
+        return
+      }
       const controller = new AbortController()
       pending.current.controller = controller
+      const fetchArea = (area: Bbox) =>
+        Promise.allSettled([
+          getHistoricalPlaces(area, controller.signal),
+          getHeritageSites(area, controller.signal),
+          getManors(area, controller.signal),
+          getLegendParishes(area, controller.signal),
+        ]).then((results) => ({ area, results }))
+      const tooLarge = (result: PromiseSettledResult<unknown>) =>
+        result.status === "rejected" && result.reason instanceof HistoricalSourceError && result.reason.status === 413
       setBusy(true)
-      void Promise.allSettled([
-        getHistoricalPlaces(view.bbox, controller.signal),
-        getHeritageSites(view.bbox, controller.signal),
-        getManors(view.bbox, controller.signal),
-        getLegendParishes(view.bbox, controller.signal),
-      ]).then(([placesResult, sitesResult, manorsResult, legendsResult]) => {
-        if (controller.signal.aborted) return
-        setBusy(false)
-        setPlaces(placesResult.status === "fulfilled" ? placesResult.value : [])
-        setSites([
-          ...(sitesResult.status === "fulfilled" ? sitesResult.value : []),
-          ...(manorsResult.status === "fulfilled" ? manorsResult.value : []),
-          ...(legendsResult.status === "fulfilled" ? legendsResult.value : []),
-        ])
-        const failures = [
-          placesResult.status === "rejected" && `Orter: ${errorText(placesResult.reason)}`,
-          sitesResult.status === "rejected" && `Lämningar: ${errorText(sitesResult.reason)}`,
-          manorsResult.status === "rejected" && `Herrgårdar: ${errorText(manorsResult.reason)}`,
-          legendsResult.status === "rejected" && `Sägner: ${errorText(legendsResult.reason)}`,
-        ].filter((text): text is string => Boolean(text))
-        setNotice(failures.length ? failures.join(" ") : null)
-      })
+      void fetchArea(padded(view.bbox))
+        // Är det större området för stort för en källa hämtas bara utsnittet.
+        .then((first) => (first.results.some(tooLarge) && !controller.signal.aborted ? fetchArea(view.bbox) : first))
+        .then(({ area, results }) => {
+          if (controller.signal.aborted) return
+          setBusy(false)
+          const [placesResult, sitesResult, manorsResult, legendsResult] = results
+          // Bara ett helt hämtat område räknas som hämtat; annars frågas det om.
+          loaded.current = results.every((result) => result.status === "fulfilled") ? area : null
+          setPlaces(placesResult.status === "fulfilled" ? placesResult.value : [])
+          setSites([
+            ...(sitesResult.status === "fulfilled" ? sitesResult.value : []),
+            ...(manorsResult.status === "fulfilled" ? manorsResult.value : []),
+            ...(legendsResult.status === "fulfilled" ? legendsResult.value : []),
+          ])
+          const failures = [
+            placesResult.status === "rejected" && `Orter: ${errorText(placesResult.reason)}`,
+            sitesResult.status === "rejected" && `Lämningar: ${errorText(sitesResult.reason)}`,
+            manorsResult.status === "rejected" && `Herrgårdar: ${errorText(manorsResult.reason)}`,
+            legendsResult.status === "rejected" && `Sägner: ${errorText(legendsResult.reason)}`,
+          ].filter((text): text is string => Boolean(text))
+          setNotice(failures.length ? failures.join(" ") : null)
+        })
     }, VIEW_DELAY_MS)
   }, [])
 
@@ -222,25 +304,39 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 empty:hidden sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Kartor">
-            <span className="text-sm text-text-muted">Kartor</span>
+        <div className="flex min-w-0 flex-col gap-2">
+          <ChipRow label="Kartor">
             {MAP_SERIES.map((item) => {
               const selected = overlay?.kind === "tiles" && overlay.series === item.key
               return (
                 <ChoiceChip
                   key={item.key}
                   selected={selected}
-                  onClick={() => (selected ? setOverlay(null) : showOverlay(seriesOverlay(item.key, 0)))}
+                  onClick={() => (selected ? setOverlay(null) : showOverlay(seriesOverlay(item.key, null)))}
                 >
                   {item.label}
                 </ChoiceChip>
               )
             })}
-            {seriesState && <SeriesProgress state={seriesState} />}
-          </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Flygfoto">
-            <span className="text-sm text-text-muted">Flygfoto</span>
+          </ChipRow>
+          {series && seriesState && (
+            <SeriesProgress state={seriesState} label={MAP_SERIES.find((item) => item.key === series)?.label ?? series} />
+          )}
+          {series && seriesState?.kind === "status" && seriesState.series === series && seriesState.status.years.length > 1 && (
+            <ChipRow label="Upplaga">
+              {seriesState.status.years.map((year) => (
+                <ChoiceChip
+                  key={year}
+                  // Utan valt år visas varje blads äldsta upplaga, som det första året.
+                  selected={(seriesYear ?? seriesState.status.years[0]) === year}
+                  onClick={() => setOverlay(seriesOverlay(series, year))}
+                >
+                  {year}
+                </ChoiceChip>
+              ))}
+            </ChipRow>
+          )}
+          <ChipRow label="Flygfoto">
             {photoLayers.map((layer) => {
               const next = orthophotoOverlay(layer)
               const selected = overlay?.title === next.title
@@ -254,8 +350,14 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
                 </ChoiceChip>
               )
             })}
-            {checkingLayers && <Loading label="Söker fler årgångar…" />}
-          </div>
+            {/* Fler årgångar läggs till sist i raden; bara en spinner där de
+                kommer, så att inget framför flyttar sig. */}
+            {checkingLayers && (
+              <span className="flex shrink-0 items-center" title="Söker fler årgångar">
+                <Loading />
+              </span>
+            )}
+          </ChipRow>
         </div>
         {notice && <p aria-live="polite" className="text-sm text-danger">{notice}</p>}
         {range && shownYear !== null && (
@@ -274,28 +376,39 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
         )}
       </div>
 
-      {overlay && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-          <span className="text-sm text-text">{overlay.title}</span>
-          <label className="flex flex-1 items-center gap-3 text-sm text-text-muted">
-            Då
-            <Range
-              min={0}
-              max={100}
-              step={1}
-              value={nowShare}
-              onChange={(event) => setNowShare(Number(event.target.value))}
-              aria-label="Då till nu"
-            />
-            Nu
-          </label>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setOverlay(null)}>
-            Stäng
-          </Button>
-        </div>
-      )}
-
+      {/* Den valda kartan och Då–Nu står i kartans nederkant: sidan hoppar inte
+          när en karta väljs eller stängs. Mobil: namnet och Stäng på en rad,
+          reglaget under; bredare allt på en rad. */}
       <HistoricalMap
+        controls={
+          overlay && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap sm:gap-4">
+              <span className="text-sm text-text">{overlay.title}</span>
+              <label className="order-last flex w-full items-center gap-3 text-sm text-text-muted sm:order-none sm:w-auto sm:flex-1">
+                Då
+                <Range
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={nowShare}
+                  onChange={(event) => setNowShare(Number(event.target.value))}
+                  aria-label={`${overlay.title}: då till nu`}
+                />
+                Nu
+              </label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="ml-auto sm:ml-0"
+                aria-label={`Stäng ${overlay.title.toLowerCase()}`}
+                onClick={() => setOverlay(null)}
+              >
+                Stäng
+              </Button>
+            </div>
+          )
+        }
         center={center}
         places={places}
         sites={sites}

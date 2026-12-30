@@ -18,6 +18,9 @@ import { useSiggeMode } from "./sigishund-shell"
 const MOBILE_BELOW = 768
 // A knocked photo grows to this size as it is hit out towards the viewer.
 const KNOCK_SCALE = 1.15
+// Den tomma platsens egen våg, och hur ofta den slår medan en fil dras över sidan eller laddas upp.
+const PLACE_FILTER = "nedslag-plats"
+const PLACE_PULSE = 900
 
 type Size = { w: number; h: number }
 type Lane = { cx: number; ceiling: number; hang: number }
@@ -98,6 +101,9 @@ export function Knuff({
 	const [dragging, setDragging] = useState(false)
 	const [dropping, setDropping] = useState(false)
 	const [dropError, setDropError] = useState<string | null>(null)
+	// Den släppta bilden, som syns i platsen medan den laddas upp.
+	const [preview, setPreview] = useState<string | null>(null)
+	const placeRef = useRef<HTMLSpanElement>(null)
 	const [taken, setTaken] = useState<Record<number, Date | null>>({})
 	const [open, setOpen] = useState<number | null>(null)
 	const [viewport, setViewport] = useState({ width: DESKTOP.width, height: 1080 })
@@ -166,6 +172,43 @@ export function Knuff({
 		})
 	}, [queue, aspects, signedIn, layout])
 
+	// All uppladdning går genom den tomma platsen, både bilder som släpps på sidan och bilder som
+	// väljs i lådan, så att den alltid syns: bilden tonar fram i platsen och vågen slår tills den är inlagd.
+	const upload = useCallback(async (files: File[], clientX?: number, clientY?: number) => {
+		const images = files.filter(file => file.type.startsWith("image/"))
+		if (images.length === 0) {
+			setDropError("Bara bilder kan läggas in.")
+			return
+		}
+		const shown = URL.createObjectURL(images[0])
+		setPreview(shown)
+		setDropping(true)
+		setDropError(null)
+		const node = placeRef.current
+		// Platsen sist i sin fil kan ligga utanför fönstret; längst ner hänger den under taket.
+		if (node) {
+			const rect = node.getBoundingClientRect()
+			if (rect.bottom < 0 || rect.top > window.innerHeight) {
+				const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+				window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reduce ? "auto" : "smooth" })
+			}
+		}
+		if (node && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			// Första slaget där bilden släpptes, annars mitt i platsen.
+			const rect = node.getBoundingClientRect()
+			strike(node, PLACE_FILTER, clientX ?? rect.left + rect.width / 2, clientY ?? rect.top + rect.height / 2)
+		}
+		try {
+			setDropError(await saveSiggePhotos(await uploadFiles(images, "sigishund", { thumbnailOptions: {} })))
+		} catch (error) {
+			setDropError(`Uppladdningen misslyckades: ${(error as Error).message}`)
+		} finally {
+			setDropping(false)
+			setPreview(null)
+			URL.revokeObjectURL(shown)
+		}
+	}, [])
+
 	// Inloggade kan släppa bilder var som helst på sidan. Räknaren håller reda på in- och
 	// utgångar över barnelement, så att släppytan inte blinkar när filen passerar en bild.
 	useEffect(() => {
@@ -193,20 +236,7 @@ export function Knuff({
 			// Släppt i lådans egen släppyta: den har redan tagit hand om filerna.
 			if (event.defaultPrevented) return
 			event.preventDefault()
-			const images = Array.from(event.dataTransfer?.files ?? []).filter(file => file.type.startsWith("image/"))
-			if (images.length === 0) {
-				setDropError("Bara bilder kan läggas in.")
-				return
-			}
-			setDropping(true)
-			setDropError(null)
-			try {
-				setDropError(await saveSiggePhotos(await uploadFiles(images, "sigishund", { thumbnailOptions: {} })))
-			} catch (error) {
-				setDropError(`Uppladdningen misslyckades: ${(error as Error).message}`)
-			} finally {
-				setDropping(false)
-			}
+			await upload(Array.from(event.dataTransfer?.files ?? []), event.clientX, event.clientY)
 		}
 		window.addEventListener("dragenter", enter)
 		window.addEventListener("dragover", over)
@@ -218,7 +248,21 @@ export function Knuff({
 			window.removeEventListener("dragleave", leave)
 			window.removeEventListener("drop", drop)
 		}
-	}, [signedIn])
+	}, [signedIn, upload])
+
+	// Medan en fil dras över sidan eller laddas upp slår platsens våg om och om igen från mitten.
+	useEffect(() => {
+		if (!ripple || !(dragging || dropping)) return
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+		const pulse = () => {
+			const node = placeRef.current
+			if (!node) return
+			const rect = node.getBoundingClientRect()
+			strike(node, PLACE_FILTER, rect.left + rect.width / 2, rect.top + rect.height / 2)
+		}
+		const timer = window.setInterval(pulse, PLACE_PULSE)
+		return () => window.clearInterval(timer)
+	}, [ripple, dragging, dropping])
 
 	const scale = viewport.width / layout.width
 	const end = Math.max(...lanes.map(lane => lane.anchors[lane.anchors.length - 1] ?? 0))
@@ -353,10 +397,30 @@ export function Knuff({
 									</button>
 								) : (
 									<>
-										<UploadDrawer
-											label={dropping ? "Lägger in bilden" : dragging ? "Släpp bilden" : "Lägg in en bild"}
-											triggerClassName={`block cursor-pointer border-2 text-accent ${mobile ? "h-[266px] w-[200px] text-[18px]" : "h-[360px] w-[270px] text-[22px]"} transition-colors duration-150 hover:bg-accent-wash focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus-ring motion-reduce:transition-none ${dragging || dropping ? "border-accent bg-accent-wash" : "border-field-border bg-transparent"}`}
-										/>
+										{/* Platsen slås av samma våg som bilderna och sjunker som menyorden när en fil
+										    dras in; den släppta bilden tonar fram i den medan den laddas upp. */}
+										<span
+											ref={placeRef}
+											onPointerEnter={event => {
+												if (!ripple || event.pointerType === "touch") return
+												if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+												strike(event.currentTarget, PLACE_FILTER, event.clientX, event.clientY)
+											}}
+											className={`relative block transition-[top] duration-150 ease-out motion-reduce:transition-none ${dragging || dropping ? "top-2" : "top-0"}`}>
+											<UploadDrawer
+												label={dropping ? "Lägger in bilden" : dragging ? "Släpp bilden" : "Lägg in en bild"}
+												onSelect={files => void upload(files)}
+												triggerClassName={`block cursor-pointer border-2 text-accent ${mobile ? "h-[266px] w-[200px] text-[18px]" : "h-[360px] w-[270px] text-[22px]"} transition-colors duration-150 hover:bg-accent-wash focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus-ring motion-reduce:transition-none ${dragging || dropping ? "border-accent bg-accent-wash" : "border-field-border bg-transparent"}`}
+											/>
+											{preview && (
+												// eslint-disable-next-line @next/next/no-img-element
+												<img
+													src={preview}
+													alt=""
+													className="pointer-events-none absolute inset-0 size-full object-contain opacity-40 transition-opacity duration-500 ease-out starting:opacity-0 motion-reduce:transition-none"
+												/>
+											)}
+										</span>
 										{dropError && (
 											<span
 												role="alert"
@@ -386,7 +450,10 @@ export function Knuff({
 						<div className={`absolute flex flex-col ${mobile ? "right-3 top-3 gap-4" : "right-8 top-6 gap-8"}`}>
 							{signedIn ? (
 								<>
-									<UploadDrawer triggerClassName={`${HANG} ${sideways} cursor-pointer`} />
+									<UploadDrawer
+										triggerClassName={`${HANG} ${sideways} cursor-pointer`}
+										onSelect={files => void upload(files)}
+									/>
 									<button
 										type="button"
 										onClick={() => void logout().then(() => window.location.reload())}
@@ -409,8 +476,7 @@ export function Knuff({
 			{/* One wave filter per photo: a neutral grey under the ring map, which bends the photo. */}
 			{ripple && (
 				<svg aria-hidden="true" width="0" height="0" className="absolute">
-					{queue.map(photo => {
-						const id = `nedslag-${photo.id}`
+					{[...queue.map(photo => `nedslag-${photo.id}`), PLACE_FILTER].map(id => {
 						return (
 							<filter
 								key={id}
@@ -456,14 +522,31 @@ const HANG =
 	"relative top-0 no-underline transition-[top] duration-150 ease-out before:absolute before:inset-x-0 before:-top-2 before:h-2 before:content-[''] hover:top-2 focus-visible:top-2 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-focus-ring motion-reduce:transition-none motion-reduce:hover:top-0 motion-reduce:focus-visible:top-0"
 const SIDEWAYS = "whitespace-nowrap leading-[1.6] text-accent hover:text-accent-hover [writing-mode:vertical-rl]"
 
-function UploadDrawer({ triggerClassName, label = "Lägg in en bild" }: { triggerClassName: string; label?: string }) {
+// Lådan stängs så fort bilderna är valda, så att uppladdningen syns i platsen på sidan.
+function UploadDrawer({
+	triggerClassName,
+	label = "Lägg in en bild",
+	onSelect,
+}: {
+	triggerClassName: string
+	label?: string
+	onSelect: (files: File[]) => void
+}) {
+	const [open, setOpen] = useState(false)
 	return (
 		<Drawer
 			trigger={label}
 			triggerVariant="unstyled"
 			triggerClassName={triggerClassName}
-			title="Lägg in en bild">
-			<PhotoUpload />
+			title="Lägg in en bild"
+			open={open}
+			onOpenChange={setOpen}>
+			<PhotoUpload
+				onSelect={files => {
+					setOpen(false)
+					onSelect(files)
+				}}
+			/>
 		</Drawer>
 	)
 }

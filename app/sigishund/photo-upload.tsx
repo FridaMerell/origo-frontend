@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import { FileUpload, type UploadedFile } from "@/app/components/ui/FileUpload"
 import { createSiggePhoto } from "./_actions"
 
@@ -23,28 +22,8 @@ export async function saveSiggePhotos(uploaded: UploadedFile[]): Promise<string 
 }
 
 /**
- * Varje bild som laddas upp sparas direkt; listan i FileUpload töms sedan, eftersom bilderna
- * syns på sidan.
+ * Lådan väljer bara bilderna; sidan laddar upp dem i den tomma platsen, där uppladdningen syns.
  */
-export function PhotoUpload() {
-	const [files, setFiles] = useState<UploadedFile[]>([])
-	const [error, setError] = useState<string | null>(null)
-
-	async function save(uploaded: UploadedFile[]) {
-		setFiles(uploaded)
-		setError(null)
-		setError(await saveSiggePhotos(uploaded))
-		setFiles([])
-	}
-
-	return (
-		<div className="flex flex-col gap-2">
-			<FileUpload folder="sigishund" files={files} onChange={save} accept="image/*" thumbnailOptions={{}} />
-			{error && (
-				<p role="alert" className="text-sm text-danger">
-					{error}
-				</p>
-			)}
-		</div>
-	)
+export function PhotoUpload({ onSelect }: { onSelect: (files: File[]) => void }) {
+	return <FileUpload folder="sigishund" files={[]} onChange={() => {}} accept="image/*" onSelect={onSelect} />
 }

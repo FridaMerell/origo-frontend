@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronRightIcon, EllipsisIcon, GripVerticalIcon } from "lucide-react"
-import { Button } from "@/app/components/ui/Button"
+import { Button, LinkButton } from "@/app/components/ui/Button"
 import { Chip } from "@/app/components/ui/Chip"
 import { Drawer, useDrawerClose } from "@/app/components/ui/Drawer"
 import { useConfirmDialog } from "@/app/components/ui/useConfirmDialog"
@@ -295,11 +295,13 @@ function EditionPanel({
 	edition,
 	color,
 	hasText,
+	bookHref,
 }: {
 	workId: number
 	edition: EditionReadingStatus
 	color: string
 	hasText: boolean
+	bookHref?: string
 }) {
 	const router = useRouter()
 	const closeDrawer = useDrawerClose()
@@ -371,6 +373,11 @@ function EditionPanel({
 					{error}
 				</p>
 			)}
+			{bookHref && mode === "list" && (
+				<LinkButton href={bookHref} size={"sm"} className={"mb-4"} onClick={closeDrawer}>
+					Läs som bok
+				</LinkButton>
+			)}
 			{!hasText ? (
 				<ImportFile editionId={edition.id} mode={"import"} />
 			) : mode === "append" ? (
@@ -405,12 +412,15 @@ export default function Indexes({
 	edition,
 	color,
 	hasText,
+	bookHref,
 }: {
 	workId: number
 	edition: EditionReadingStatus
 	color: string
 	/** Om utgåvan redan har importerad text; annars erbjuds import i stället för kapitellistan. */
 	hasText: boolean
+	/** Adressen där utgåvan läses ensam, som en bok. Utelämnas när det inte finns något att välja. */
+	bookHref?: string
 }) {
 	return (
 		<Drawer
@@ -428,7 +438,7 @@ export default function Indexes({
 					{edition.title}
 				</Chip>
 			}>
-			<EditionPanel workId={workId} edition={edition} color={color} hasText={hasText} />
+			<EditionPanel workId={workId} edition={edition} color={color} hasText={hasText} bookHref={bookHref} />
 		</Drawer>
 	)
 }

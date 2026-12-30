@@ -5,6 +5,7 @@ import { fetchOrigoApi } from "@/app/lib/api-client"
 import { firstErrorMessage } from "@/app/lib/api-errors"
 import { authedJsonHeaders } from "@/app/lib/auth-headers"
 import { volumeKeyFromUrl } from "@/app/lib/files"
+import { type ApiPhoto, type SiggePhoto, withUrls } from "@/app/lib/dal/sigishund"
 
 const PHOTOS = "/api/sigishund/photos/"
 const NICKNAMES = "/api/sigishund/nicknames/"
@@ -24,12 +25,27 @@ async function send(path: string, method: "POST" | "DELETE", body?: unknown): Pr
 	return { ok: true }
 }
 
-/** Sparar en uppladdad bild och dess miniatyr; Django får bara deras nycklar på filvolymen. */
-export async function createSiggePhoto(url: string, thumbnailUrl: string): Promise<SigishundResult> {
+/**
+ * Sparar en uppladdad bild och dess miniatyr; Django får bara deras nycklar på filvolymen.
+ * Ger tillbaka den sparade bilden, som sidan lägger in före den tomma platsen. Sidan laddas
+ * inte om, så urvalet som redan visas ligger kvar.
+ */
+export async function createSiggePhoto(
+	url: string,
+	thumbnailUrl: string,
+): Promise<SigishundResult & { photo?: SiggePhoto }> {
 	const path = volumeKeyFromUrl(url)
 	const thumbnail_path = volumeKeyFromUrl(thumbnailUrl)
 	if (!path || !thumbnail_path) return { ok: false, error: "Bilden hamnade inte i lagringen." }
-	return send(PHOTOS, "POST", { path, thumbnail_path })
+	const response = await fetchOrigoApi(PHOTOS, {
+		method: "POST",
+		headers: await authedJsonHeaders(),
+		body: JSON.stringify({ path, thumbnail_path }),
+	})
+	if (!response.ok) {
+		return { ok: false, error: firstErrorMessage(await response.text().catch(() => ""), response.status) }
+	}
+	return { ok: true, photo: withUrls((await response.json()) as ApiPhoto) }
 }
 
 export async function deleteSiggePhoto(id: number): Promise<SigishundResult> {

@@ -104,6 +104,8 @@ export function Knuff({
 	// Den släppta bilden, som syns i platsen medan den laddas upp.
 	const [preview, setPreview] = useState<string | null>(null)
 	const placeRef = useRef<HTMLSpanElement>(null)
+	// Hur många uppladdningar som pågår.
+	const active = useRef(0)
 	const [taken, setTaken] = useState<Record<number, Date | null>>({})
 	const [open, setOpen] = useState<number | null>(null)
 	const [viewport, setViewport] = useState({ width: DESKTOP.width, height: 1080 })
@@ -113,17 +115,26 @@ export function Knuff({
 	const nodes = useRef(new Map<string, HTMLElement>())
 
 	const queue = useMemo(() => (today ? [today, ...photos] : photos), [today, photos])
+	// Bilder som lagts in under besöket. De hamnar direkt före den tomma platsen, och resten av
+	// urvalet ligger kvar som det var.
+	const [added, setAdded] = useState<SiggePhoto[]>([])
+	const all = useMemo(() => [...queue, ...added], [queue, added])
+	// Bilder vars datum redan hämtas, så att en ny bild inte gör att alla hämtas igen.
+	const dated = useRef(new Set<number>())
 	const [ripple, setRipple] = useState<string | null>(null)
 
 	// The wave's map is drawn on a canvas, so only in the browser.
 	useEffect(() => setRipple(rippleMap() || null), [])
 
 	// When each photo was taken, read from the start of its file; photos without it get no caption.
+	// Each photo is read once, also when one is added during the visit.
 	useEffect(() => {
-		let cancelled = false
+		const unread = all.filter(photo => !dated.current.has(photo.id))
+		if (unread.length === 0) return
+		unread.forEach(photo => dated.current.add(photo.id))
 		void import("exifr").then(({ default: exifr }) =>
 			Promise.all(
-				queue.map(async photo => {
+				unread.map(async photo => {
 					// EXIF ligger i filens början; bara den hämtas.
 					const tags = await fetchStoredFile(photo.url, { headers: { Range: "bytes=0-65535" } })
 						.then(response => (response.ok ? response.arrayBuffer() : Promise.reject()))
@@ -131,17 +142,15 @@ export function Knuff({
 						.catch(() => undefined)
 					const date = tags?.DateTimeOriginal
 					const value = date instanceof Date && !Number.isNaN(date.getTime()) ? date : null
-					if (!cancelled) setTaken(prev => ({ ...prev, [photo.id]: value }))
+					setTaken(prev => ({ ...prev, [photo.id]: value }))
 				}),
 			),
 		)
-		return () => {
-			cancelled = true
-		}
-	}, [queue])
+	}, [all])
 
-	// Vilka miniatyrer som har laddats; de andra visar ringen.
-	const [loaded, setLoaded] = useState<Record<number, boolean>>({})
+	// Vilka miniatyrer som har laddats; de andra visar ringen. En som inte gick att hämta lämnar
+	// ramen tom i stället för att visa webbläsarens trasiga bild.
+	const [loaded, setLoaded] = useState<Record<number, "visad" | "saknas">>({})
 
 	// En miniatyr är på plats: ringen slutar, och bilden tonar fram medan en våg går genom den från
 	// mitten. En bild som redan låg i cachen visas direkt, utan våg.
@@ -149,7 +158,7 @@ export function Knuff({
 		if (!img.naturalWidth || !img.naturalHeight) return
 		const aspect = img.naturalWidth / img.naturalHeight
 		setAspects(prev => (prev[id] === aspect ? prev : { ...prev, [id]: aspect }))
-		setLoaded(prev => (prev[id] ? prev : { ...prev, [id]: true }))
+		setLoaded(prev => (prev[id] === "visad" ? prev : { ...prev, [id]: "visad" }))
 		if (!wave || !ripple || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
 		const rect = img.getBoundingClientRect()
 		strike(img, `nedslag-${id}`, rect.left + rect.width / 2, rect.top + rect.height / 2)
@@ -169,7 +178,8 @@ export function Knuff({
 						queue.slice(PER_LANE + 1, 2 * PER_LANE + 1),
 						queue.slice(2 * PER_LANE + 1, 3 * PER_LANE + 1),
 					]
-		// The empty place that is the upload button ends a queue, for those signed in.
+		// Bilder som lagts in under besöket, och sist den tomma platsen som är uppladdningen, för inloggade.
+		lists[layout.uploadLane].push(...added)
 		if (signedIn) lists[layout.uploadLane].push(null)
 		return layout.lanes.map((lane, l) => {
 			const blocks: Block[] = lists[l].map(photo => ({
@@ -185,7 +195,7 @@ export function Knuff({
 			}
 			return { ...lane, blocks, anchors }
 		})
-	}, [queue, aspects, signedIn, layout])
+	}, [queue, added, aspects, signedIn, layout])
 
 	// All uppladdning går genom den tomma platsen, både bilder som släpps på sidan och bilder som
 	// väljs i lådan, så att den alltid syns: bilden tonar fram i platsen och vågen slår tills den är inlagd.
@@ -196,6 +206,9 @@ export function Knuff({
 			return
 		}
 		const shown = URL.createObjectURL(images[0])
+		// Flera uppladdningar kan pågå samtidigt (en släppt bild och en vald i lådan): platsen
+		// lägger sig först när den sista är klar, och visar den senast påbörjade bilden.
+		active.current++
 		setPreview(shown)
 		setDropping(true)
 		setDropError(null)
@@ -214,13 +227,20 @@ export function Knuff({
 			strike(node, PLACE_FILTER, clientX ?? rect.left + rect.width / 2, clientY ?? rect.top + rect.height / 2)
 		}
 		try {
-			setDropError(await saveSiggePhotos(await uploadFiles(images, "sigishund", { thumbnailOptions: {} })))
+			// En lyckad uppladdning suddar inte ut felet från en annan som pågick samtidigt.
+			const saved = await saveSiggePhotos(await uploadFiles(images, "sigishund", { thumbnailOptions: {} }))
+			if (saved.photos.length > 0) setAdded(prev => [...prev, ...saved.photos])
+			if (saved.error) setDropError(saved.error)
 		} catch (error) {
 			setDropError(`Uppladdningen misslyckades: ${(error as Error).message}`)
 		} finally {
-			setDropping(false)
-			setPreview(null)
+			active.current--
+			setPreview(current => (current === shown ? null : current))
 			URL.revokeObjectURL(shown)
+			if (active.current === 0) {
+				setDropping(false)
+				setPreview(null)
+			}
 		}
 	}, [])
 
@@ -376,7 +396,7 @@ export function Knuff({
 								{block.photo ? (
 									<button
 										type="button"
-										onClick={() => setOpen(queue.indexOf(block.photo!))}
+										onClick={() => setOpen(all.indexOf(block.photo!))}
 										onPointerEnter={event => {
 											if (!ripple || event.pointerType === "touch") return
 											if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
@@ -402,10 +422,10 @@ export function Knuff({
 												alt="Sigge"
 												loading="eager"
 												decoding="async"
-												className={`absolute inset-0 size-full object-contain transition-opacity duration-500 ease-out motion-reduce:transition-none ${loaded[block.photo.id] ? "opacity-100" : "opacity-0"}`}
+												className={`absolute inset-0 size-full object-contain transition-opacity duration-500 ease-out motion-reduce:transition-none ${loaded[block.photo.id] === "visad" ? "opacity-100" : "opacity-0"}`}
 												onLoad={event => arrived(event.currentTarget, block.photo!.id, true)}
 												// En bild som inte gick att hämta ska inte snurra för alltid.
-												onError={() => setLoaded(prev => ({ ...prev, [block.photo!.id]: true }))}
+												onError={() => setLoaded(prev => ({ ...prev, [block.photo!.id]: "saknas" }))}
 											/>
 										</span>
 										<span
@@ -435,6 +455,8 @@ export function Knuff({
 												<img
 													src={preview}
 													alt=""
+													// Ett format webbläsaren inte kan visa (HEIC) ger ingen trasig bild; ringen syns ändå.
+													onError={() => setPreview(null)}
 													className="pointer-events-none absolute inset-0 size-full object-contain opacity-40 transition-opacity duration-500 ease-out starting:opacity-0 motion-reduce:transition-none"
 												/>
 											)}
@@ -495,7 +517,7 @@ export function Knuff({
 			{/* One wave filter per photo: a neutral grey under the ring map, which bends the photo. */}
 			{ripple && (
 				<svg aria-hidden="true" width="0" height="0" className="absolute">
-					{[...queue.map(photo => `nedslag-${photo.id}`), PLACE_FILTER].map(id => {
+					{[...all.map(photo => `nedslag-${photo.id}`), PLACE_FILTER].map(id => {
 						return (
 							<filter
 								key={id}
@@ -524,8 +546,8 @@ export function Knuff({
 			)}
 			{open !== null && (
 				<Lightbox
-					images={queue.map(photo => photo.url)}
-					captions={queue.map(photo => caption(photo) ?? "")}
+					images={all.map(photo => photo.url)}
+					captions={all.map(photo => caption(photo) ?? "")}
 					index={open}
 					onClose={() => setOpen(null)}
 					onNavigate={setOpen}

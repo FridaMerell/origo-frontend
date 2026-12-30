@@ -74,6 +74,22 @@ const RESOURCES: Record<string, (params: URLSearchParams) => string | null> = {
   site: item(HISTORICAL_ENDPOINTS.site),
 }
 
+// Hur länge webbläsaren får spara ett lyckat svar. Arkivens data (orter, lämningar, gods,
+// sägner, foton, kartblad) ändras sällan, så ett dygn. Kartbladens läge ändras medan bladen
+// förbereds, och den snabba första fotosidan är ofullständig tills socknen är hämtad: de
+// hämtas alltid på nytt. Svaren kräver inloggning och sparas bara i den egna webbläsaren.
+const CACHED = "private, max-age=86400"
+const FRESH = "no-store"
+
+// Backenden säger no-store när en av källorna inte svarade och svaret är ofullständigt.
+function cacheControl(resource: string, params: URLSearchParams, upstream: Response) {
+  if (upstream.status !== 200) return FRESH
+  if (upstream.headers.get("Cache-Control")?.includes("no-store")) return FRESH
+  if (resource === "series-status") return FRESH
+  if (resource === "photos" && params.get("quick") === "1") return FRESH
+  return CACHED
+}
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams
   const toPath = RESOURCES[params.get("resource") ?? ""]
@@ -90,6 +106,9 @@ export async function GET(request: NextRequest) {
   })
   return new Response(response.body, {
     status: response.status,
-    headers: { "Content-Type": response.headers.get("Content-Type") ?? "application/json" },
+    headers: {
+      "Content-Type": response.headers.get("Content-Type") ?? "application/json",
+      "Cache-Control": cacheControl(params.get("resource") ?? "", params, response),
+    },
   })
 }

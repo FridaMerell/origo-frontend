@@ -6,7 +6,7 @@ import { storageUrlForKey } from "@/app/lib/storage"
 const PHOTOS = "/api/sigishund/photos/"
 const PHOTO_OF_THE_DAY = "/api/sigishund/photo-of-the-day/"
 
-type ApiPhoto = {
+export type ApiPhoto = {
 	id: number
 	path: string
 	thumbnail_path: string
@@ -26,7 +26,7 @@ export type SiggePhoto = Omit<ApiPhoto, "path" | "thumbnail_path"> & {
 
 export type PhotoOfTheDay = { photo: SiggePhoto; nickname: string | null }
 
-function withUrls({ path, thumbnail_path, ...photo }: ApiPhoto): SiggePhoto {
+export function withUrls({ path, thumbnail_path, ...photo }: ApiPhoto): SiggePhoto {
 	return { ...photo, url: storageUrlForKey(path), thumbnailUrl: storageUrlForKey(thumbnail_path) }
 }
 

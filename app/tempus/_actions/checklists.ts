@@ -73,7 +73,15 @@ export async function createChecklist(input: ChecklistFormValues): Promise<Creat
   return { success: true, checklistId: checklist.id }
 }
 
-export type LoadChecklistRegisterPageInput = { checklistId: string; page?: number; search?: string, completed?: boolean|null }
+/** Sedda eller osedda först; utan värde sorteras registret på löpnummer. */
+export type ChecklistRegisterOrdering = "observed" | "unobserved"
+
+function parseChecklistRegisterOrdering(value: unknown): ChecklistRegisterOrdering | null {
+  return value === "observed" || value === "unobserved" ? value : null
+}
+
+/** ``ordering`` kan komma direkt ur adressen; okända värden ger löpnummerordning. */
+export type LoadChecklistRegisterPageInput = { checklistId: string; page?: number; search?: string, completed?: boolean|null, ordering?: string | null }
 
 const checklistRegisterPageSize = 100
 
@@ -87,7 +95,8 @@ export async function loadChecklistRegisterPage({
   checklistId,
   page = 1,
   search = "",
-  completed = null
+  completed = null,
+  ordering = null,
 }: LoadChecklistRegisterPageInput): Promise<TempusPage<TempusChecklistRegisterRow>> {
   const requestedPage = Number.isInteger(page) && page > 0 ? page : 1
   const normalizedSearch = search.trim().toLocaleLowerCase("sv")
@@ -95,7 +104,8 @@ export async function loadChecklistRegisterPage({
     page: requestedPage,
     page_size: checklistRegisterPageSize,
     search: normalizedSearch || undefined,
-    is_completed: completed
+    is_completed: completed,
+    ordering: parseChecklistRegisterOrdering(ordering) ?? undefined,
   })
 }
 

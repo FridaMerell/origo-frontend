@@ -16,7 +16,7 @@ import { LocaleLabel } from "@/app/tempus/locale-label"
 
 type PageProps = {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ page?: string; search?: string, checked?: boolean }>
+  searchParams: Promise<{ page?: string; search?: string, checked?: boolean, ordering?: string }>
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -35,13 +35,17 @@ export default async function ChecklistDetailPage({ params, searchParams }: Page
   const currentPage = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
   const searchQuery = resolvedSearchParams.search?.trim() ?? ""
   const checkedOnly = Boolean(resolvedSearchParams.checked)
+  const ordering = resolvedSearchParams.ordering === "observed" || resolvedSearchParams.ordering === "unobserved"
+    ? resolvedSearchParams.ordering
+    : null
   const checklistPromise = getTempusChecklistItem(id)
   const categoriesPromise = getTempusSpeciesCategoriesAll()
   const registerPagePromise = loadChecklistRegisterPage({
     checklistId: id,
     page: currentPage,
     search: searchQuery || undefined,
-    completed: checkedOnly ? true : null
+    completed: checkedOnly ? true : null,
+    ordering,
   })
   const checklist = await checklistPromise
   if (!checklist) notFound()
@@ -163,6 +167,7 @@ export default async function ChecklistDetailPage({ params, searchParams }: Page
             checklistName={checklist.name}
             checklistClosed={checklist.is_closed}
             initialQuery={searchQuery}
+            initialOrdering={ordering}
             initialPage={currentPage}
             initialCount={registerPage.count}
             initialHasPrevious={Boolean(registerPage.previous)}

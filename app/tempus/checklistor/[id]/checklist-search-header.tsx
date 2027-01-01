@@ -1,14 +1,33 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import type { ChecklistRegisterOrdering } from "@/app/tempus/_actions/checklists"
+
+const orderingLabels: Record<"sequence" | ChecklistRegisterOrdering, string> = {
+  sequence: "Avpr.",
+  observed: "Sedda först",
+  unobserved: "Osedda först",
+}
+
+const orderingDescriptions: Record<"sequence" | ChecklistRegisterOrdering, string> = {
+  sequence: "Sorterad på löpnummer. Sortera sedda först.",
+  observed: "Sorterad med sedda först. Sortera osedda först.",
+  unobserved: "Sorterad med osedda först. Sortera på löpnummer.",
+}
 
 export function ChecklistSearchHeader({
   initialQuery,
   onSearch,
+  ordering,
+  onCycleOrdering,
 }: {
   initialQuery: string
   onSearch: (query: string) => void
+  ordering: ChecklistRegisterOrdering | null
+  onCycleOrdering: () => void
 }) {
+  const orderingLabel = orderingLabels[ordering ?? "sequence"]
+  const orderingDescription = orderingDescriptions[ordering ?? "sequence"]
   const [query, setQuery] = useState(initialQuery)
   const [searchOpen, setSearchOpen] = useState(Boolean(initialQuery))
   const [doubleSearchColumn, setDoubleSearchColumn] = useState<string | null>(
@@ -70,14 +89,30 @@ export function ChecklistSearchHeader({
         <span className="hidden items-center justify-center border-b border-r border-border px-2 py-1.5 text-center text-[11px] italic sm:row-span-2 sm:flex">Dyntaxa<br />taxon-nr</span>
         <span className="col-start-3 flex items-center justify-center border-b border-r border-border px-1 py-1.5 text-center italic sm:col-start-4 sm:row-span-1">Fält</span>
         <span className="hidden items-center justify-center border-b border-r border-border px-2 py-2 text-center italic sm:row-span-2 sm:flex">Särskilda<br />anmärkningar</span>
-        <span className="col-start-3 row-start-2 flex items-center justify-center border-b border-r border-border px-1 py-1 text-center text-[8px] sm:col-start-4">Avpr.</span>
+        <button
+          type="button"
+          onClick={onCycleOrdering}
+          aria-label={orderingDescription}
+          title={orderingDescription}
+          className="col-start-3 row-start-2 flex items-center justify-center border-b border-r border-border px-1 py-1 text-center text-[8px] transition-colors hover:text-text sm:col-start-4"
+        >
+          {orderingLabel}
+        </button>
       </div>
 
       <div className="double-header hidden grid-cols-2 border-l border-t border-border font-display text-[9px] italic leading-tight text-text-muted">
         {["Vänster spalt", "Höger spalt"].map((label) => (
           <div key={label} className="grid grid-cols-[2rem_2.5rem_minmax(0,1fr)] border-b border-border last:border-l">
             <span className="flex items-center justify-center border-r border-border px-1 py-1.5">Nr</span>
-            <span className="flex items-center justify-center border-r border-border px-1 py-1.5">Avpr.</span>
+            <button
+              type="button"
+              onClick={onCycleOrdering}
+              aria-label={orderingDescription}
+              title={orderingDescription}
+              className="flex items-center justify-center border-r border-border px-1 py-1.5 text-center italic transition-colors hover:text-text"
+            >
+              {orderingLabel}
+            </button>
             {searchOpen && doubleSearchColumn === label ? (
               <label className="flex min-w-0 items-center gap-2 px-3 py-1.5 not-italic">
                 <span className="sr-only">Sök i checklistan</span>

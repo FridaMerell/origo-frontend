@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { loadChecklistRegisterPage } from "@/app/tempus/_actions/checklists"
+import { loadChecklistRegisterPage, type ChecklistRegisterOrdering } from "@/app/tempus/_actions/checklists"
 import { loadSpeciesDetail, loadSpeciesItems, type SpeciesDetail } from "@/app/tempus/_actions/species"
 import type { TempusChecklistRegisterRow, TempusSpecies } from "@/app/lib/dal"
 import QuickObservation, { type QuickObservationHandle } from "@/app/tempus/observationer/quick-observation"
@@ -30,8 +30,8 @@ type RegisterPage = {
   hasNext: boolean
 }
 
-function pageCacheKey(page: number, search: string) {
-  return `${page}:${search.trim().toLocaleLowerCase("sv")}`
+function pageCacheKey(page: number, search: string, ordering: ChecklistRegisterOrdering | null) {
+  return `${ordering ?? ""}:${page}:${search.trim().toLocaleLowerCase("sv")}`
 }
 
 export default function ChecklistRegister({
@@ -40,6 +40,7 @@ export default function ChecklistRegister({
   checklistName,
   checklistClosed,
   initialQuery = "",
+  initialOrdering = null,
   initialPage = 1,
   initialCount,
   initialHasPrevious = false,
@@ -50,6 +51,7 @@ export default function ChecklistRegister({
   checklistName: string
   checklistClosed: boolean
   initialQuery?: string
+  initialOrdering?: ChecklistRegisterOrdering | null
   initialPage?: number
   initialCount: number
   initialHasPrevious?: boolean
@@ -57,8 +59,9 @@ export default function ChecklistRegister({
 }) {
   const requestSequence = useRef(0)
   const lastQuery = useRef(initialQuery)
+  const [ordering, setOrdering] = useState(initialOrdering)
   const pageCache = useRef(new Map<string, RegisterPage>([
-    [pageCacheKey(initialPage, initialQuery), {
+    [pageCacheKey(initialPage, initialQuery, initialOrdering), {
       rows,
       count: initialCount,
       hasPrevious: initialHasPrevious,
@@ -92,17 +95,18 @@ export default function ChecklistRegister({
       checklistNames: [checklistName],
     }))
 
-  const replaceUrl = (page: number, search: string) => {
+  const replaceUrl = (page: number, search: string, nextOrdering: ChecklistRegisterOrdering | null) => {
     const next = new URLSearchParams()
     if (search) next.set("search", search)
+    if (nextOrdering) next.set("ordering", nextOrdering)
     if (page > 1) next.set("page", String(page))
     const queryString = next.toString()
     window.history.replaceState(null, "", queryString ? `?${queryString}` : window.location.pathname)
   }
 
-  const loadPage = async (page: number, search: string) => {
+  const loadPage = async (page: number, search: string, nextOrdering: ChecklistRegisterOrdering | null = ordering) => {
     const requestId = ++requestSequence.current
-    const cacheKey = pageCacheKey(page, search)
+    const cacheKey = pageCacheKey(page, search, nextOrdering)
     const cached = pageCache.current.get(cacheKey)
     if (cached) {
       setVisibleRows(cached.rows)
@@ -110,13 +114,14 @@ export default function ChecklistRegister({
       setResultCount(cached.count)
       setHasPrevious(cached.hasPrevious)
       setHasNext(cached.hasNext)
-      replaceUrl(page, search)
+      setOrdering(nextOrdering)
+      replaceUrl(page, search, nextOrdering)
       return
     }
 
     setSearchLoading(true)
     try {
-      const result = await loadChecklistRegisterPage({ checklistId, page, search })
+      const result = await loadChecklistRegisterPage({ checklistId, page, search, ordering: nextOrdering })
       if (requestId !== requestSequence.current) return
       const nextPage = {
         rows: mapRows(result.results),
@@ -130,8 +135,9 @@ export default function ChecklistRegister({
       setResultCount(nextPage.count)
       setHasPrevious(nextPage.hasPrevious)
       setHasNext(nextPage.hasNext)
+      setOrdering(nextOrdering)
 
-      replaceUrl(page, search)
+      replaceUrl(page, search, nextOrdering)
     } finally {
       if (requestId === requestSequence.current) setSearchLoading(false)
     }
@@ -140,6 +146,13 @@ export default function ChecklistRegister({
   const handleSearch = (search: string) => {
     lastQuery.current = search
     void loadPage(1, search)
+  }
+
+  // Löpnummer → sedda först → osedda först → löpnummer.
+  const cycleOrdering = () => {
+    const next: ChecklistRegisterOrdering | null =
+      ordering === null ? "observed" : ordering === "observed" ? "unobserved" : null
+    void loadPage(1, lastQuery.current, next)
   }
 
   const closeDialog = () => {
@@ -183,7 +196,12 @@ export default function ChecklistRegister({
 
   return (
     <>
-      <ChecklistSearchHeader initialQuery={initialQuery} onSearch={handleSearch} />
+      <ChecklistSearchHeader
+        initialQuery={initialQuery}
+        onSearch={handleSearch}
+        ordering={ordering}
+        onCycleOrdering={cycleOrdering}
+      />
 
       <ChecklistRowList
         rows={visibleRows}
@@ -217,7 +235,14 @@ export default function ChecklistRegister({
               ? { ...row, isObserved: true, observationId: observationId ?? row.observationId }
               : row,
           )
+          // Sorterade sidor stämmer inte längre när en art blivit sedd; bara den som
+          // visas behålls, så att raden inte hoppar bort medan man tittar på den.
+          const visibleKey = pageCacheKey(resultPage, lastQuery.current, ordering)
           for (const [cacheKey, cached] of pageCache.current) {
+            if (!cacheKey.startsWith(":") && cacheKey !== visibleKey) {
+              pageCache.current.delete(cacheKey)
+              continue
+            }
             pageCache.current.set(cacheKey, { ...cached, rows: updateRows(cached.rows) })
           }
           setVisibleRows((current) => updateRows(current))

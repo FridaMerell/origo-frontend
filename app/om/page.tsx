@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import OmView from "./om-view";
-import { JsonLd, PERSON_REF, webPage } from "@/app/components/ui/JsonLd";
+import { JsonLd, PERSON_REF, pageMetadata, webPage } from "@/app/components/ui/JsonLd";
 
 const title = "Om Fåvitsko – ett hobbyprojekt av Frida Merell";
 const description = "Vad Origo är och vad som finns bakom inloggningen.";
@@ -8,6 +8,7 @@ const description = "Vad Origo är och vad som finns bakom inloggningen.";
 export const metadata: Metadata = {
   title,
   description,
+  ...pageMetadata({ path: "/om", title, description }),
 };
 
 export default function AboutPage() {

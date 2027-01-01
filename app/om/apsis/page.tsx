@@ -1,12 +1,18 @@
 import type { Metadata } from "next"
 import AppAbout from "../app-about"
+import { pageMetadata } from "@/app/components/ui/JsonLd"
 import icon from "../../apsis/icon.png"
+import ShameFigure from "./shame-figure"
+import SignFigure from "./sign-figure"
 
 const intro = "Apsis är en samling foton av kyrkor, med fokus på absiden, den halvrunda avslutningen av koret bakom altaret."
 
+const title = "Kyrkor med och utan absider | Fåvitsko"
+
 export const metadata: Metadata = {
-	title: "Om Apsis – en del av Fåvitsko",
+	title,
 	description: intro,
+	...pageMetadata({ path: "/om/apsis", title, description: intro }),
 }
 
 export default function ApsisAboutPage() {
@@ -29,6 +35,7 @@ export default function ApsisAboutPage() {
 					paragraphs: [
 						"Kyrkor utan absid hamnar på Wall of shame. Slumpa drar en kyrka ur samlingen, aldrig samma två gånger i rad, och varje måndag klockan åtta går veckans absid ut.",
 					],
+					figure: <ShameFigure />,
 				},
 			]}
 			tech={[
@@ -37,6 +44,7 @@ export default function ApsisAboutPage() {
 					paragraphs: [
 						"Uppgifterna hämtas från Svenska kyrkans öppna API, ur två register som inte delar något id. Byggnaden i Kyrkobyggnadsregistret letas upp på namn och godtas bara om den ligger inom 500 meter från kyrkan, eftersom registret till exempel har tre kyrkor som heter Dalby kyrka. Koordinaterna räknas om från SWEREF 99 TM för jämförelsen. Av registrets omkring 70 fält används sex på skylten.",
 					],
+					figure: <SignFigure />,
 				},
 			]}
 			sources={[

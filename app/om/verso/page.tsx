@@ -1,12 +1,19 @@
 import type { Metadata } from "next"
 import AppAbout from "../app-about"
 import icon from "../../verso/icon.png"
+import { pageMetadata } from "@/app/components/ui/JsonLd"
+import DatesFigure from "./dates-figure"
+import DrawingFigure from "./drawing-figure"
+import MapFigure from "./map-figure"
 
 const intro = "Verso är för ett hus eller en sommarstuga som flera delar på: vem som är där när, vad som ska göras, vad det kostar och vad huset har varit med om."
 
+const title = "Verso – hantera och administrera sommarstugan | Fåvitsko"
+
 export const metadata: Metadata = {
-	title: "Om Verso – en del av Fåvitsko",
+	title,
 	description: intro,
+	...pageMetadata({ path: "/om/verso", title, description: intro }),
 }
 
 export default function VersoAboutPage() {
@@ -23,43 +30,45 @@ export default function VersoAboutPage() {
 				{
 					heading: "Besökskalender för delat hus",
 					paragraphs: [
-						"Besök bokas i en månadskalender där varje vistelse syns som ett band. Den som inte får boka själv skickar en förfrågan som godkänns eller avslås, och när man åker skrivs en utcheckning med anteckningar och filer.",
+						"Besök bokas i en månadskalender där varje vistelse är ett band. Den som inte får boka själv skickar en förfrågan, och när man åker skrivs en utcheckning med anteckningar och filer.",
 					],
 				},
 				{
 					heading: "Projekt, uppgifter och ekonomi",
 					paragraphs: [
-						"Projekt har budget, uppgifter med status och egna uppdateringar. Utgifter registreras med datum och belopp och hör till huset eller till ett projekt, så att man ser vad varje projekt har kostat mot sin budget.",
+						"Projekt har budget, uppgifter med status och egna uppdateringar. Utgifter hör till huset eller till ett projekt, så att man ser vad varje projekt har kostat mot sin budget.",
 					],
 				},
 				{
 					heading: "Ritningar med area och utskrift i skala",
 					paragraphs: [
-						"Planer och fasader ritas med linjer, polygoner, rektanglar, ellipser, måttlinjer, text och noteringar. Ytor och öppningar räknas ut till en nettoarea, och ritningen skrivs ut på A4 eller A3 i skala som en bygghandling.",
+						"Planer och fasader ritas med linjer, polygoner, rektanglar, ellipser, måttlinjer och text. Ytor minus öppningar ger nettoarean, och ritningen skrivs ut på A4 eller A3 i skala som en bygghandling.",
 					],
+					figure: <DrawingFigure />,
 				},
 				{
 					heading: "Bilder före, under och efter",
 					paragraphs: [
-						"Bilder läggs i album för allmänt, projekt eller historieforskning, och kan taggas och kopplas till ett projekt eller en uppgift. En före-bild kan paras ihop med efter-bilden från samma plats.",
+						"Bilder läggs i album för allmänt, projekt eller historieforskning, och kan taggas och kopplas till ett projekt eller en uppgift.",
 					],
 				},
 				{
 					heading: "Husets historia och släktforskning",
 					paragraphs: [
-						"Historiedelen är byggd för släktforskning kring ett hus. Datum får vara så exakta som man vet, ner till dag eller bara ett decennium, och tidslinjen skriver \"ca 1920\" eller \"Okänt år\" i stället för att låtsas. Släktträdet utgår från en person och visar tre generationer upp och tre ner. Ett foto kan ha en transkription av texten i bilden, till exempel ett brev, och en ruta visar vad som hände på dagens datum tidigare år.",
+						"Datum får vara så exakta som man vet, ner till dag eller bara ett decennium, och tidslinjen skriver \"ca 1920\" eller \"Okänt år\" i stället för att låtsas. Släktträdet visar tre generationer upp och tre ner från en person, ett foto kan ha en transkription av texten i bilden, och en ruta visar vad som hände på dagens datum tidigare år.",
 					],
+					figure: <DatesFigure />,
 				},
 				{
 					heading: "Historisk karta över platsen",
 					paragraphs: [
-						"Kartan lägger gamla kartblad och flygbilder över dagens karta, och visar fornlämningar, byggnadsminnen, ortnamn, sägner, kyrkornas historia och museernas foton från socknen.",
+						"Kartan lägger gamla kartblad och flygbilder över dagens karta, med fornlämningar, byggnadsminnen, ortnamn, sägner, kyrkornas historia och museernas foton från socknen.",
 					],
 				},
 				{
 					heading: "Väder och uppvärmning",
 					paragraphs: [
-						"Översikten visar SMHI:s prognos för huset. Uppvärmningen visar inne-, bör- och utetemperatur i en graf med energiförbrukningen under, och en brasa kan markeras som tänd.",
+						"Översikten visar SMHI:s prognos för huset. Uppvärmningen visar inne-, bör- och utetemperatur med energiförbrukningen under, och en brasa kan markeras som tänd.",
 					],
 				},
 			]}
@@ -67,26 +76,27 @@ export default function VersoAboutPage() {
 				{
 					heading: "En egen ritningseditor",
 					paragraphs: [
-						"Ritningseditorn är byggd från grunden, utan ritbibliotek. Ritningarna har mm, cm eller m som enhet och delas upp i blad, till exempel ett per fasad. Punkter fäster mot ett rutnät vars steg alltid är 1, 2 eller 5 gånger en tiopotens, mot andra elements punkter och mot 45°-vinklar. Ändrar man längden på en sida flyttas resten av figuren med, så att de andra sidorna behåller längd och vinkel. Måttlinjer ritas som på en bygghandling, med hjälplinjer och en text som aldrig hamnar upp och ner.",
-						"Ytor och öppningar markeras var för sig. Nettoarean är ytorna minus öppningarna, och polygoner räknas med skosnöresformeln. Vid utskrift väljs den minsta standardskala mellan 1:1 och 1:5000 som får plats på ett A4 eller A3, och hela arket får samma skala, skalstock och numrerade vyer.",
+						"Ritningseditorn är byggd utan ritbibliotek. Punkter fäster mot ett rutnät vars steg alltid är 1, 2 eller 5 gånger en tiopotens, mot andra punkter och mot 45°-vinklar. Ändras en sida flyttas resten av figuren med, så att de andra sidorna behåller längd och vinkel, och måttlinjernas text hamnar aldrig upp och ner.",
+						"Polygoner räknas med skosnöresformeln. Vid utskrift väljs den minsta standardskala mellan 1:1 och 1:5000 som får plats på arket, och hela arket får samma skala och skalstock.",
 					],
 				},
 				{
 					heading: "Gamla kartblad på dagens karta",
 					paragraphs: [
-						"Den historiska kartan ritas med MapLibre GL. Lantmäteriets gamla kartor finns bara som skannade blad, så de läggs på plats och skärs till kartplattor med Rasterio. Ekonomiska kartan placeras utifrån bladets filnamn, där rutan och kartläggningsåret står kodade. Häradsekonomiska kartan placeras med hörnen ur bladindexet och Generalstabskartan med hörnen på den tryckta ramen. Kartblad ur Riksarkivet sträcks ut där någon har georefererat dem i Allmaps register.",
+						"Lantmäteriets gamla kartor finns bara som skannade blad, så de läggs på plats och skärs till kartplattor med Rasterio. Ekonomiska kartan placeras utifrån bladets filnamn, Häradsekonomiska kartan med hörnen ur bladindexet och Generalstabskartan med hörnen på den tryckta ramen. Riksarkivets kartblad sträcks ut där någon har georefererat dem i Allmaps.",
 					],
+					figure: <MapFigure />,
 				},
 				{
 					heading: "Att hitta det som saknar koordinater",
 					paragraphs: [
-						"Riksarkivets register över historiska orter går inte att söka på område, så ett område söks i stället ut med koordinaternas inledande siffror och varje träff kontrolleras sedan exakt. Museifoton saknar nästan alltid koordinater, så socknen tas från närmaste fornlämning och socknens foton söks fram på namn och ämnesord.",
+						"Riksarkivets ortregister går inte att söka på område, så ett område söks ut med koordinaternas inledande siffror och varje träff kontrolleras exakt. Museifoton saknar nästan alltid koordinater, så socknen tas från närmaste fornlämning och fotona söks fram på namn och ämnesord.",
 					],
 				},
 				{
 					heading: "Uppvärmning som pilotprojekt",
 					paragraphs: [
-						"Uppvärmningen är ett litet pilotprojekt som kräver rapportering till en ännu ej offentlig sida. Förhoppningsvis kan man en dag få rekommendationer för hur man värmer huset under dessa dyra vargavintrar.",
+						"Uppvärmningen är ett litet pilotprojekt som rapporterar till en ännu ej offentlig sida. Förhoppningsvis ger den en dag råd om hur man värmer huset under dyra vargavintrar.",
 					],
 				},
 			]}

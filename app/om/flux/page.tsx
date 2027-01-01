@@ -1,12 +1,20 @@
 import type { Metadata } from "next"
 import AppAbout from "../app-about"
+import { pageMetadata } from "@/app/components/ui/JsonLd"
 import icon from "../../flux/icon.png"
+import BacklogFigure from "./backlog-figure"
+import ContrastFigure from "./contrast-figure"
+import DiagramFigure from "./diagram-figure"
+import TargetsFigure from "./targets-figure"
 
 const intro = "Flux är projekthantering där projektet också beskrivs tekniskt, så noga att koden kan genereras ur beskrivningen."
 
+const title = "Flux – projektplanering med design | Fåvitsko"
+
 export const metadata: Metadata = {
-	title: "Om Flux – en del av Fåvitsko",
+	title,
 	description: intro,
+	...pageMetadata({ path: "/om/flux", title, description: intro }),
 }
 
 export default function FluxAboutPage() {
@@ -33,6 +41,7 @@ export default function FluxAboutPage() {
 						"Under Modell beskrivs entiteter med fält och relationer, API:ets resurser, operationer och svarstyper, roller med behörigheter, skärmar, externa integrationer, testdata och vilken stack och databas leveransen ska ha.",
 						"Ur modellen kan Flux lägga en första backlogg med upp till sex milstolpar: datamodell, API, behörigheter, gränssnitt, integrationer och kvalitet. Körs det igen skapas inget som redan finns.",
 					],
+					figure: <BacklogFigure />,
 				},
 				{
 					heading: "Visuell identitet",
@@ -53,6 +62,7 @@ export default function FluxAboutPage() {
 					paragraphs: [
 						"Kodgeneratorn är rena funktioner över projektets modell och har sex mål: Django med modeller, serializers, vyer och behörighetsmatris, TypeScript med typer, API-klient och providers, C# med entiteter och controllers, ett repo-skelett, integrationer mot externa API:er, och designtokens med Tailwind-tema och stilguide. Modellen har 14 fälttyper och relationer som ett-till-ett, ett-till-många och många-till-många.",
 					],
+					figure: <TargetsFigure />,
 				},
 				{
 					heading: "Integrationer testade mot riktiga svar",
@@ -65,12 +75,14 @@ export default function FluxAboutPage() {
 					paragraphs: [
 						"Den visuella identiteten kontrastgranskas mot WCAG, AA och AAA, för text och gränssnitt och i både ljust och mörkt läge.",
 					],
+					figure: <ContrastFigure />,
 				},
 				{
 					heading: "Diagram som går att redigera igen",
 					paragraphs: [
 						"Diagrammen ritas i React Flow och sparas som Mermaid. Den exakta grafen bäddas in som en Mermaid-kommentar, som Mermaid själv hoppar över, så att diagrammet kan öppnas och redigeras igen utan att något går förlorat. Dokumenten skrivs i MDXEditor.",
 					],
+					figure: <DiagramFigure />,
 				},
 			]}
 			sources={[]}

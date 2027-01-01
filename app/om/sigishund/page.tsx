@@ -1,12 +1,18 @@
 import type { Metadata } from "next"
 import AppAbout from "../app-about"
+import { pageMetadata } from "@/app/components/ui/JsonLd"
 import icon from "../../sigishund/icon.png"
+import AgeFigure from "./age-figure"
+import PickFigure from "./pick-figure"
 
 const intro = "Sigishund var en liten pudel med enorm förmåga att vara ivägen, dra i kopplet, skälla i bilen, och se ynklig men söt ut. "
 
+const title = "Daglig uppdatering om vad som hänt i Sigges liv"
+
 export const metadata: Metadata = {
-	title: "Om Sigishund – en del av Fåvitsko",
+	title,
 	description: intro,
+	...pageMetadata({ path: "/om/sigishund", title, description: intro }),
 }
 
 export default function SigishundAboutPage() {
@@ -23,9 +29,15 @@ export default function SigishundAboutPage() {
 				{
 					paragraphs: [
 						"Datumet läses ur bildens EXIF-uppgifter direkt i webbläsaren, och bara de första 64 kB av filen behövs. Åldern räknas fram därifrån, i år och månader, eller i veckor och dagar för valpbilderna.",
+					],
+					figure: <AgeFigure />,
+				},
+				{
+					paragraphs: [
 						"Dagens bild väljs slumpvis bland de bilder som aldrig har visats, och när alla har visats bland dem som visades längst tillbaka. Ingen bild kommer alltså tillbaka förrän alla andra har varit uppe.",
 						"Mer avancerat än så är det inte!"
 					],
+					figure: <PickFigure />,
 				},
 			]}
 			sources={[]}

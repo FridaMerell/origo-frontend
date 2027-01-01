@@ -18,7 +18,13 @@ export async function proxy(request: NextRequest) {
   // rewritten like any other path and hit the tenant's not-found page.
   const isOrigoPublicPage =
     tenant === null &&
-    (pathname === "/join" || pathname === "/om" || pathname.startsWith("/om/") || pathname === "/integritet");
+    (pathname === "/join" ||
+      pathname === "/om" ||
+      pathname.startsWith("/om/") ||
+      pathname === "/integritet" ||
+      // Caelus stjärnkatalog, som Caelus om-sida ritar sin karta med. Samma filer
+      // är redan öppna på caelus-domänen.
+      pathname.startsWith("/caelus/data/"));
   // Routes a tenant has opted into serving without a session. "/login" is always
   // reachable; everything else stays gated unless the tenant lists it.
   const isPublicRoute =

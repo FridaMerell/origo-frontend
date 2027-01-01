@@ -58,6 +58,27 @@ function photoPointOf([west, south, east, north]: HistoricalMapView["bbox"]) {
   return { lon: snap((west + east) / 2), lat: snap((south + north) / 2) }
 }
 
+// Backenden svarar vilka flygfotoårgångar som finns per översiktsruta på zoom
+// 11 (ungefär 20 km): kartan frågar en gång per sådan ruta, med dess mitt.
+const COVERAGE_ZOOM = 11
+
+/** Översiktsrutan som "x/y". */
+function coverageOf({ lon, lat }: { lon: number; lat: number }) {
+  const n = 2 ** COVERAGE_ZOOM
+  const x = Math.floor(((lon + 180) / 360) * n)
+  const y = Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n)
+  return `${x}/${y}`
+}
+
+function coverageCentre(coverage: string) {
+  const [x, y] = coverage.split("/").map(Number)
+  const n = 2 ** COVERAGE_ZOOM
+  return {
+    lon: ((x + 0.5) / n) * 360 - 180,
+    lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / n))) * 180) / Math.PI,
+  }
+}
+
 // Hur mycket större än utsnittet punkterna hämtas, per sida och i andel av utsnittet.
 const AREA_PADDING = 0.25
 
@@ -130,6 +151,7 @@ function SeriesProgress({ state, label }: { state: SeriesState; label: string })
   // Allt i utsnittet syns: inget att säga.
   const sentences = [
     status.too_many > 0 && `${blad(status.too_many)} här är inte hämtade än. Zooma in, så hämtas bladen.`,
+    status.retrying > 0 && `${blad(status.retrying)} gick inte att hämta just nu och provas igen senare.`,
     status.failed > 0 && `${blad(status.failed)} gick inte att läsa.`,
   ].filter(Boolean)
   return sentences.length ? <p className="text-sm text-text">{sentences.join(" ")}</p> : null
@@ -162,9 +184,10 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
   const [seriesState, setSeriesState] = useState<SeriesState | null>(null)
   const pending = useRef<{ timer?: number; controller?: AbortController }>({})
   const loaded = useRef<Bbox | null>(null)
-  // Om något blad hämtades till servern vid förra svaret: blir det klart medan
-  // kartan flyttas läses lagret om vid nästa svar, också i ett nytt utsnitt.
-  const fetching = useRef(false)
+  // När kartseriens rutor senast lästes, i serverns tid. Har ett blad i
+  // utsnittet sparats sedan dess, också medan kartan visade ett annat ställe,
+  // läses lagret om; annars står de tomma rutorna kvar i kartans minne.
+  const layerRead = useRef<{ key: string; at: number } | null>(null)
 
   // En kartserie: rutorna läses färdiga ur backenden och ändras aldrig för en
   // adress, så kartan hämtar dem inte om när den flyttas. Bara när ett blad
@@ -174,16 +197,19 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
   const seriesYear = overlay?.kind === "tiles" ? (overlay.year ?? null) : null
   // Längre ut än seriens lägsta rutzoom ritar kartan ingenting: då frågas
   // inget, kartan ber om att zooma in.
-  const zoomedOut = Boolean(series) && overlay?.kind === "tiles" && viewZoom !== null && viewZoom < overlay.minzoom
+  // MapLibre avrundar zoomen för rutlager.
+  const zoomedOut =
+    Boolean(series) && overlay?.kind === "tiles" && viewZoom !== null && Math.round(viewZoom) < overlay.minzoom
   useEffect(() => {
     if (!series || !viewBbox || zoomedOut) {
       setSeriesState(null)
+      if (!series) layerRead.current = null
       return
     }
     const controller = new AbortController()
     let timer: number | undefined
     let waits = 0
-    let shownReady: number | null = null
+    const key = `${series}:${seriesYear}`
     // Nästa fråga, glesare för varje gång; medan fliken är dold väntar den tills
     // fliken syns igen.
     const later = () => {
@@ -200,19 +226,28 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
           setSeriesState({ kind: "status", series, status })
           // Rutorna som redan är klara kommer ur webbläsarens cache när lagret
           // läses om; bara de nya hämtas.
-          if (fetching.current && status.ready > 0 && (shownReady === null || status.ready > shownReady)) {
+          const read = layerRead.current
+          if (!read || read.key !== key) {
+            // Lagret för den här serien och året lästes nyss in.
+            layerRead.current = { key, at: status.now }
+          } else if (status.stored > read.at) {
+            layerRead.current = { key, at: status.now }
             setOverlay((current) =>
               current?.kind === "tiles" && current.series === series ? { ...current } : current,
             )
           }
-          shownReady = status.ready
-          fetching.current = status.preparing > 0
           if (status.preparing > 0) later()
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return
-          if (error instanceof HistoricalSourceError && error.status === 503) {
+          if (error instanceof HistoricalSourceError && error.code === "indexing") {
             setSeriesState({ kind: "indexing" })
+            later()
+            return
+          }
+          if (error instanceof HistoricalSourceError && (error.status === 429 || error.status >= 502)) {
+            // För många frågor just nu eller servern svarade inte: läget står
+            // kvar och kartan frågar igen senare.
             later()
             return
           }
@@ -232,11 +267,12 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
 
   // Årgångarna utöver 1960 och 1975 täcker bara delar av landet; backenden
   // svarar vilka som har foton här. Utan svar står de rikstäckande kvar.
+  const coverage = photoPoint ? coverageOf(photoPoint) : null
   useEffect(() => {
-    if (!photoPoint) return
+    if (!coverage) return
     const controller = new AbortController()
     setCheckingLayers(true)
-    getOrthophotoLayers(photoPoint, controller.signal)
+    getOrthophotoLayers(coverageCentre(coverage), controller.signal)
       .then((layers) => setPhotoLayers(layers.length ? layers : NATIONWIDE_ORTHOPHOTO_LAYERS))
       .catch(() => {
         if (!controller.signal.aborted) setPhotoLayers(NATIONWIDE_ORTHOPHOTO_LAYERS)
@@ -245,7 +281,7 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
         if (!controller.signal.aborted) setCheckingLayers(false)
       })
     return () => controller.abort()
-  }, [photoPoint])
+  }, [coverage])
 
   const loadView = useCallback((view: HistoricalMapView) => {
     window.clearTimeout(pending.current.timer)
@@ -328,7 +364,7 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 empty:hidden sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-1">
           <ChipRow label="Kartor">
             {MAP_SERIES.map((item) => {
               const selected = overlay?.kind === "tiles" && overlay.series === item.key
@@ -343,28 +379,6 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
               )
             })}
           </ChipRow>
-          {series && zoomedOut && (
-            <p className="text-sm text-text">
-              Zooma in för att se {(MAP_SERIES.find((item) => item.key === series)?.label ?? series).toLowerCase()}.
-            </p>
-          )}
-          {series && !zoomedOut && seriesState && (
-            <SeriesProgress state={seriesState} label={MAP_SERIES.find((item) => item.key === series)?.label ?? series} />
-          )}
-          {series && seriesState?.kind === "status" && seriesState.series === series && seriesState.status.years.length > 1 && (
-            <ChipRow label="Upplaga">
-              {seriesState.status.years.map((year) => (
-                <ChoiceChip
-                  key={year}
-                  // Utan valt år visas varje blads äldsta upplaga, som det första året.
-                  selected={(seriesYear ?? seriesState.status.years[0]) === year}
-                  onClick={() => setOverlay(seriesOverlay(series, year))}
-                >
-                  {year}
-                </ChoiceChip>
-              ))}
-            </ChipRow>
-          )}
           <ChipRow label="Flygfoto">
             {photoLayers.map((layer) => {
               const next = orthophotoOverlay(layer)
@@ -388,7 +402,6 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
             )}
           </ChipRow>
         </div>
-        {notice && <p aria-live="polite" className="text-sm text-danger">{notice}</p>}
         {range && shownYear !== null && (
           <label className="flex w-full items-center gap-3 text-sm text-text-muted sm:w-72">
             {shownYear}
@@ -404,13 +417,18 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
           </label>
         )}
       </div>
+      {/* Under valen, i hela bredden: bredvid dem trängde en lång text ihop
+          valen till en knapp per rad. */}
+      {notice && <p aria-live="polite" className="text-sm text-danger">{notice}</p>}
 
-      {/* Den valda kartan och Då–Nu står i kartans nederkant: sidan hoppar inte
-          när en karta väljs eller stängs. Mobil: namnet och Stäng på en rad,
-          reglaget under; bredare allt på en rad. */}
+      {/* Den valda kartan, Då–Nu, seriens upplagor och läge står i kartans
+          nederkant: sidan hoppar inte när en karta väljs, stängs eller när
+          läget ändras. Mobil: namnet och Stäng på en rad, reglaget under;
+          bredare allt på en rad. */}
       <HistoricalMap
         controls={
           overlay && (
+            <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap sm:gap-4">
               <span className="text-sm text-text">{overlay.title}</span>
               <label className="order-last flex w-full items-center gap-3 text-sm text-text-muted sm:order-none sm:w-auto sm:flex-1">
@@ -435,6 +453,29 @@ export function HistoricalMapExplorer({ center }: { center: { lon: number; lat: 
               >
                 Stäng
               </Button>
+            </div>
+            {series && seriesState?.kind === "status" && seriesState.series === series && seriesState.status.years.length > 1 && (
+              <ChipRow label="Upplaga">
+                {seriesState.status.years.map((year) => (
+                  <ChoiceChip
+                    key={year}
+                    // Utan valt år visas varje blads äldsta upplaga, som det första året.
+                    selected={(seriesYear ?? seriesState.status.years[0]) === year}
+                    onClick={() => setOverlay(seriesOverlay(series, year))}
+                  >
+                    {year}
+                  </ChoiceChip>
+                ))}
+              </ChipRow>
+            )}
+            {series && zoomedOut && (
+              <p className="text-sm text-text">
+                Zooma in för att se {(MAP_SERIES.find((item) => item.key === series)?.label ?? series).toLowerCase()}.
+              </p>
+            )}
+            {series && !zoomedOut && seriesState && (
+              <SeriesProgress state={seriesState} label={MAP_SERIES.find((item) => item.key === series)?.label ?? series} />
+            )}
             </div>
           )
         }

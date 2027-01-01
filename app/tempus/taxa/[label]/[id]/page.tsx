@@ -18,7 +18,7 @@ import type { SwedenMapPoint } from "@/app/tempus/ui/biotope-map/SwedenMap"
 import { biotopePropsFromSpecies } from "@/app/tempus/ui/biotope-map/BiotopeMap"
 import { getTempusAllObservationsPage } from "@/app/lib/dal/tempus/observations"
 import { getCurrentUser } from "@/app/lib/dal/auth"
-import { JsonLd, webPage } from "@/app/components/ui/JsonLd"
+import { JsonLd, pageMetadata, webPage } from "@/app/components/ui/JsonLd"
 import { formatDateLongOrNull, formatDateNumeric } from "@/app/lib/formatters"
 import { formatUserName } from "@/app/lib/format-user-name"
 import { ChevronLeft, ChevronRight } from "lucide-react"
@@ -69,10 +69,12 @@ export async function generateMetadata({ params }: { params: Promise<{ label: st
   const scientific = species.swedish_name && species.scientific_name !== species.swedish_name
     ? ` (${species.scientific_name})`
     : ""
+  const title = `${name} | Arter`
+  const description = `${name}${scientific}: när arten är aktiv under året, var den förekommer och dess livsmiljö.`
   return {
-    title: `${name} | Arter`,
-    description: `${name}${scientific}: när arten är aktiv under året, var den förekommer och dess livsmiljö.`,
-    alternates: { canonical: canonicalPath(species) },
+    title,
+    description,
+    ...pageMetadata({ path: canonicalPath(species), app: "tempus", title, description }),
   }
 }
 

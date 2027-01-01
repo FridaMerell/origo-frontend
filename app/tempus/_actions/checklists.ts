@@ -9,8 +9,8 @@ import { getTempusObservations } from "@/app/lib/dal/tempus/observations"
 import {
   getTempusChecklistRegisterPage,
   type TempusChecklistRegisterRow,
-  type TempusPage,
-} from "@/app/tempus/_data/checklists"
+} from "@/app/lib/dal/tempus/checklists"
+import type { TempusPage } from "@/app/lib/dal/tempus/shared"
 import { formatDateLongOrNull } from "@/app/lib/formatters"
 import {
   checklistFormSchema,

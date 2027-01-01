@@ -1,12 +1,15 @@
 import { Metadata } from "next"
 import PageView from "./page-view"
-import { JsonLd, webPage } from "@/app/components/ui/JsonLd"
+import { JsonLd, pageMetadata, webPage } from "@/app/components/ui/JsonLd"
+
+const title = "Utforska biotop eller miljö | Tempus"
+const description =
+	"Ange information om var du ska befinna dig så hämtar Tempus förslag på vad du kan titta efter"
 
 export const metadata: Metadata = {
-	title: "Utforska biotop eller miljö | Tempus",
-	description:
-		"Ange information om var du ska befinna dig så hämtar Tempus förslag på vad du kan titta efter",
-	alternates: { canonical: "/utforska" },
+	title,
+	description,
+	...pageMetadata({ path: "/utforska", app: "tempus", title, description }),
 }
 
 export default async function Page() {

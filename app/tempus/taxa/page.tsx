@@ -5,12 +5,15 @@ import SpeciesCategoryForm from "./species-category-form"
 import { getTempusSpeciesCategoriesAll } from "@/app/lib/dal/tempus/species"
 import { Card } from "@/app/components/ui/Card"
 import { getCurrentUser } from "@/app/lib/dal/auth"
-import { JsonLd, webPage } from "@/app/components/ui/JsonLd"
+import { JsonLd, pageMetadata, webPage } from "@/app/components/ui/JsonLd"
+
+const title = "Taxonomier | Tempus"
+const description = "Alla artkategorier i Tempus, från fåglar till kärlväxter, med antal arter i varje."
 
 export const metadata: Metadata = {
-  title: "Taxonomier | Tempus",
-  description: "Alla artkategorier i Tempus, från fåglar till kärlväxter, med antal arter i varje.",
-  alternates: { canonical: "/taxa" },
+  title,
+  description,
+  ...pageMetadata({ path: "/taxa", app: "tempus", title, description }),
 }
 
 const Page = async () => {

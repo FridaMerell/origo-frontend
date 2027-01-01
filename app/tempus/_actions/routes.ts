@@ -8,7 +8,7 @@ import {
   getTempusRouteStops,
   type TempusSuggestedStop,
   type TempusSuggestedStopsRun,
-} from "@/app/tempus/_data/routes"
+} from "@/app/lib/dal/tempus/routes"
 import { type RouteFormValues, routeFormSchema } from "@/app/lib/schemas"
 import { getSessionCookies } from "@/app/lib/session"
 import { responseErrorMessage } from "@/app/lib/api-errors"

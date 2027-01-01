@@ -9,18 +9,20 @@ import AddSpeciesPanel from "../add-species-panel"
 import RebuildPhenogramsButton from "../rebuild-phenograms-button"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { getCurrentUser } from "@/app/lib/dal/auth"
-import { JsonLd, webPage } from "@/app/components/ui/JsonLd"
+import { JsonLd, pageMetadata, webPage } from "@/app/components/ui/JsonLd"
 
 export async function generateMetadata({ params }: { params: Promise<{ label: string }> }): Promise<Metadata> {
   const { label } = await params
   const category = parseInt(label) ? await getTempusSpeciesCategoryByTaxonId(label) : null
+  const title = category ? `${category.label} | Taxonomier` : "Taxa | Tempus"
+  const description = category
+    ? `Alla arter i kategorin ${category.label} i Tempus, med svenskt och vetenskapligt namn.`
+    : "En artkategori i Tempus."
   return {
-    title: category ? `${category.label} | Taxonomier` : "Taxa | Tempus",
-    description: category
-      ? `Alla arter i kategorin ${category.label} i Tempus, med svenskt och vetenskapligt namn.`
-      : "En artkategori i Tempus.",
+    title,
+    description,
     // Sökning och sidnummer ligger i adressen men är samma kategorisida.
-    alternates: { canonical: `/taxa/${label}` },
+    ...pageMetadata({ path: `/taxa/${label}`, app: "tempus", title, description }),
   }
 }
 

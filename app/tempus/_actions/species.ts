@@ -8,17 +8,15 @@ import { getTempusObservationItem, type TempusObservation } from "@/app/lib/dal/
 import {
   getTempusSpeciesCategoriesAll,
   getTempusSpeciesItem,
-  type TempusSeasonalOverview,
-} from "@/app/lib/dal/tempus/species"
-import {
   getTempusSpeciesItems,
   getTempusSpeciesPage,
   getTempusSpeciesPageByCategory,
   getTempusSpeciesPhenogram,
-  type TempusPage,
+  type TempusSeasonalOverview,
   type TempusSpecies,
   type TempusTaxonHit,
-} from "@/app/tempus/_data/species"
+} from "@/app/lib/dal/tempus/species"
+import type { TempusPage } from "@/app/lib/dal/tempus/shared"
 import {
   speciesCategoryFormSchema,
   type SpeciesCategoryFormValues,

@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { cookies } from "next/headers"
-import { JsonLd, webApplication } from "@/app/components/ui/JsonLd"
+import { JsonLd, pageMetadata, webApplication } from "@/app/components/ui/JsonLd"
 import { TEMPUS_ALL_SWEDEN, TEMPUS_GEO_AREA_COOKIE } from "@/app/lib/config"
 import { getCurrentUser } from "@/app/lib/dal/auth"
 import { getTempusGeoAreas } from "@/app/lib/dal/tempus/geo"
@@ -17,10 +17,13 @@ import { readSeed } from "./home/seed"
 import { parseSelection } from "./home/selection"
 import { yearBannerYear } from "./home/year-banner"
 
+const title = "Tempus | Origo"
+const description = "Säsongsöversikt och ruttplanering."
+
 export const metadata: Metadata = {
-  title: "Tempus | Origo",
-  description: "Säsongsöversikt och ruttplanering.",
-  alternates: { canonical: "/" },
+  title,
+  description,
+  ...pageMetadata({ path: "/", app: "tempus", title, description }),
 }
 
 const OBSERVATIONS_PAGE_SIZE = 8

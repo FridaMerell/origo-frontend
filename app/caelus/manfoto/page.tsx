@@ -1,11 +1,15 @@
 import type { Metadata } from "next"
 import { TENANTS } from "@/app/lib/tenant"
-import { JsonLd, webPage } from "@/app/components/ui/JsonLd"
+import { JsonLd, pageMetadata, webPage } from "@/app/components/ui/JsonLd"
 import MoonPhoto from "../ui/MoonPhoto"
 
+const title = `Månfoto | ${TENANTS.caelus.name}`
+const description = "När och var månen går upp och ner, och i vilket ljus."
+
 export const metadata: Metadata = {
-	title: `Månfoto | ${TENANTS.caelus.name}`,
-	description: "När och var månen går upp och ner, och i vilket ljus.",
+	title,
+	description,
+	...pageMetadata({ path: "/manfoto", app: "caelus", title, description }),
 }
 
 /** Månfoto: månens upp- och nedgångar de kommande 30 dagarna, för fotografering. */

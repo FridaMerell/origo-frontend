@@ -1,11 +1,15 @@
 import type { Metadata } from "next"
 import { getMeteorShowers } from "@/app/lib/dal/caelus"
-import { JsonLd, webApplication } from "@/app/components/ui/JsonLd"
+import { JsonLd, pageMetadata, webApplication } from "@/app/components/ui/JsonLd"
 import SkyChart from "./ui/SkyChart"
 
+const title = "Stjärnhimlen | Caelus"
+const description = "Stjärnkarta över himlen just nu, med Kp-index, molnighet, meteorregn och planeternas lägen."
+
 export const metadata: Metadata = {
-	title: "Stjärnhimlen | Caelus",
-	description: "Stjärnkarta över himlen just nu, med Kp-index, molnighet, meteorregn och planeternas lägen.",
+	title,
+	description,
+	...pageMetadata({ path: "/", app: "caelus", title, description }),
 }
 
 export default async function CaelusPage() {

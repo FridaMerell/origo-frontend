@@ -1,11 +1,15 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import { TENANTS } from "@/app/lib/tenant"
-import { JsonLd, webApplication, webPage } from "@/app/components/ui/JsonLd"
+import { JsonLd, pageMetadata, webApplication, webPage } from "@/app/components/ui/JsonLd"
+
+const title = `Om | ${TENANTS.caelus.name}`
+const description = "Källor till Caelus."
 
 export const metadata: Metadata = {
-	title: `Om | ${TENANTS.caelus.name}`,
-	description: "Källor till Caelus.",
+	title,
+	description,
+	...pageMetadata({ path: "/om-caelus", app: "caelus", title, description }),
 }
 
 type Source = { name: string; href: string; note: string }

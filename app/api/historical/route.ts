@@ -100,15 +100,23 @@ export async function GET(request: NextRequest) {
   const { sessionId, csrfToken } = await getSessionCookies()
   if (!sessionId) return Response.json({ detail: "Inloggning krävs." }, { status: 401 })
 
-  const response = await fetchOrigoApi(path, {
-    headers: { Cookie: buildCookieHeader({ sessionid: sessionId, csrftoken: csrfToken }) },
-    cache: "no-store",
+  let response: Response
+  try {
+    response = await fetchOrigoApi(path, {
+      headers: { Cookie: buildCookieHeader({ sessionid: sessionId, csrftoken: csrfToken }) },
+      cache: "no-store",
+    })
+  } catch (error) {
+    // Backenden svarade inte alls: orsaken i stället för ett okänt serverfel.
+    const reason = error instanceof Error ? error.message : String(error)
+    return Response.json({ detail: `Servern svarade inte: ${reason}` }, { status: 502, headers: { "Cache-Control": FRESH } })
+  }
+  const headers = new Headers({
+    "Content-Type": response.headers.get("Content-Type") ?? "application/json",
+    "Cache-Control": cacheControl(params.get("resource") ?? "", params, response),
   })
-  return new Response(response.body, {
-    status: response.status,
-    headers: {
-      "Content-Type": response.headers.get("Content-Type") ?? "application/json",
-      "Cache-Control": cacheControl(params.get("resource") ?? "", params, response),
-    },
-  })
+  // Vid för många frågor: när det går att fråga igen.
+  const retryAfter = response.headers.get("Retry-After")
+  if (retryAfter) headers.set("Retry-After", retryAfter)
+  return new Response(response.body, { status: response.status, headers })
 }

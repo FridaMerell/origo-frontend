@@ -134,6 +134,7 @@ man har kommit.
 | Parameter | Effekt |
 | --- | --- |
 | \`?search=<text>\` | Sök på artnamn |
+| \`?ordering=observed\` | Sedda arter först (\`unobserved\` för osedda först); utan parameter sorteras på löpnummer |
 | \`?is_completed=true\` | Bara observerade arter (\`false\` för de som återstår) |
 | \`?page=<n>\`, \`?page_size=<n>\` | Paginering, högst 250 per sida |
 

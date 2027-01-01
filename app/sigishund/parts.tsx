@@ -1,8 +1,12 @@
 "use client"
 
 import Link from "next/link"
-import type { ReactNode } from "react"
+import { type FormEvent, type ReactNode, useState } from "react"
+import { Button } from "@/app/components/ui/Button"
 import { Drawer } from "@/app/components/ui/Drawer"
+import { Field, fieldInputClass } from "@/app/components/form/Field"
+import type { SiggePhoto } from "@/app/lib/dal/sigishund"
+import { setSiggePhotoDate } from "./_actions"
 import { logout } from "@/app/actions/auth"
 import { PushControls } from "@/app/components/ui/PushControls"
 import { fetchStoredFile } from "@/app/lib/files"
@@ -26,6 +30,65 @@ export function LoadingRing() {
 		<span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center motion-reduce:hidden">
 			<span className="block aspect-square w-1/2 animate-ping rounded-full border border-accent" />
 		</span>
+	)
+}
+
+// Dagen i den lokala tiden, som "2015-05-13".
+function isoDay(date: Date) {
+	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+}
+
+/**
+ * Fältet där en inloggad sätter dagen för en bild vars fil inte säger när den togs (till exempel
+ * från Snapchat). Pilarna i fältet ändrar dagen och bläddrar inte i förstoringen.
+ */
+export function DateForm({ id, onSaved }: { id: number; onSaved: (photo: SiggePhoto) => void }) {
+	const [day, setDay] = useState("")
+	const [saving, setSaving] = useState(false)
+	const [error, setError] = useState<string | null>(null)
+
+	async function save(event: FormEvent) {
+		event.preventDefault()
+		setSaving(true)
+		setError(null)
+		try {
+			const result = await setSiggePhotoDate(id, day)
+			if (!result.photo) throw new Error(result.error ?? "servern svarade inte med bilden")
+			onSaved(result.photo)
+		} catch (failure) {
+			setError(`Dagen kunde inte sparas: ${(failure as Error).message}`)
+		} finally {
+			setSaving(false)
+		}
+	}
+
+	return (
+		<form
+			onSubmit={event => void save(event)}
+			onKeyDown={event => {
+				if (event.key === "ArrowLeft" || event.key === "ArrowRight") event.stopPropagation()
+			}}
+			className="mt-3 flex flex-wrap items-end gap-3">
+			<Field label="Dagen bilden togs">
+				<input
+					type="date"
+					required
+					min="2011-12-11"
+					max={isoDay(new Date())}
+					value={day}
+					onChange={event => setDay(event.target.value)}
+					className={fieldInputClass}
+				/>
+			</Field>
+			<Button type="submit" variant="accent" size="sm" disabled={saving || !day}>
+				{saving ? "Sparar dagen" : "Spara dagen"}
+			</Button>
+			{error && (
+				<p role="alert" className="w-full text-sm text-danger">
+					{error}
+				</p>
+			)}
+		</form>
 	)
 }
 

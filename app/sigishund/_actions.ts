@@ -51,6 +51,26 @@ export async function createSiggePhoto(
 	return { ok: true, photo: withUrls((await response.json()) as ApiPhoto) }
 }
 
+/**
+ * Sätter dagen bilden togs, för en bild vars fil inte säger det, och ger tillbaka den sparade
+ * bilden. Sidan laddas inte om, så urvalet som visas ligger kvar.
+ */
+export async function setSiggePhotoDate(
+	id: number,
+	takenOn: string,
+): Promise<SigishundResult & { photo?: SiggePhoto }> {
+	if (!Number.isInteger(id) || !/^\d{4}-\d{2}-\d{2}$/.test(takenOn)) return { ok: false, error: "Ogiltig dag." }
+	const response = await fetchOrigoApi(`${PHOTOS}${id}/`, {
+		method: "PATCH",
+		headers: await authedJsonHeaders(),
+		body: JSON.stringify({ taken_on: takenOn }),
+	})
+	if (!response.ok) {
+		return { ok: false, error: firstErrorMessage(await response.text().catch(() => ""), response.status) }
+	}
+	return { ok: true, photo: withUrls((await response.json()) as ApiPhoto) }
+}
+
 /** Nästa sida ur arkivet i besökets ordning, när man rullar mot slutet. Kräver ingen inloggning. */
 export async function loadSiggePhotos(seed: number, page: number): Promise<{ photos: SiggePhoto[]; more: boolean }> {
 	if (!Number.isInteger(seed) || seed < 0 || !Number.isInteger(page) || page < 2) return { photos: [], more: false }

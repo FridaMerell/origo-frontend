@@ -7,7 +7,7 @@ import { Lightbox } from "@/app/components/ui/Gallery"
 import { takenCaption, yearsOn } from "../age"
 import { rippleMap, strike } from "../ripple"
 import { loadTimelinePhotos } from "../_actions"
-import { LoadingRing, MOBILE_BELOW, SiggeNav, WaveFilters, readTakenDate, serverDay } from "../parts"
+import { DateForm, LoadingRing, MOBILE_BELOW, SiggeNav, WaveFilters, readTakenDate, serverDay } from "../parts"
 
 // Tidslinjen ritas i samma designutrymme som startsidan: 1920 px brett, och under MOBILE_BELOW
 // 390 px, skalat till fönstrets bredd. En enda fil i datumordning, uppifrån och ned; året hänger
@@ -273,7 +273,19 @@ export function Timeline({
 			{openIndex >= 0 && (
 				<Lightbox
 					images={photos.map(photo => photo.url)}
-					captions={items.map(item => caption(item) ?? "")}
+					captions={items.map(item => (
+						<>
+							{caption(item)}
+							{/* En inloggad sätter dagen när varken servern eller filen har den. */}
+							{signedIn && !item.photo.taken_on && fileDates[item.photo.id] === null && (
+								<DateForm
+									key={item.photo.id}
+									id={item.photo.id}
+									onSaved={saved => setPhotos(prev => prev.map(photo => (photo.id === saved.id ? saved : photo)))}
+								/>
+							)}
+						</>
+					))}
 					index={openIndex}
 					onClose={() => setOpen(null)}
 					onNavigate={index => setOpen(photos[index]?.id ?? null)}

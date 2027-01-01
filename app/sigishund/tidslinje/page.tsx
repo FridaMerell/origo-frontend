@@ -1,8 +1,11 @@
 import { getCurrentUser } from "@/app/lib/dal/auth"
 import { getTimelineSiggePhotos, SELECTION } from "@/app/lib/dal/sigishund"
 import { Timeline } from "./timeline"
+import { pageMetadata } from "@/app/components/ui/JsonLd"
 
-export const metadata = { title: "Tidslinje | Sigishund" }
+const title = "Tidslinje | Sigishund"
+
+export const metadata = { title, ...pageMetadata({ path: "/tidslinje", app: "sigishund", title }) }
 
 // Arkivet i tidsordning. Sidan är publik som startsidan; fler bilder hämtas när man rullar.
 export default async function TidslinjePage() {

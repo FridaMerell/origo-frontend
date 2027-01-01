@@ -11,6 +11,7 @@ import { rippleMap, strike } from "./ripple"
 import { PhotoUpload, saveSiggePhoto } from "./photo-upload"
 import { loadSiggePhotos } from "./_actions"
 import {
+	DateForm,
 	HANG,
 	LoadingRing,
 	MOBILE_BELOW,
@@ -38,6 +39,11 @@ type Layout = {
 	width: number
 	landscape: number
 	portrait: number
+	// Dagens bild hänger ensam på första skärmen: högst så bred, minst så långt från skärmens över-
+	// och nederkant, och med mitten här.
+	todayMaxW: number
+	todayMargin: number
+	todayCx: number
 	place: Size
 	// Caption under a photo (margin + line) and the space to the next one.
 	caption: number
@@ -57,6 +63,9 @@ const DESKTOP: Layout = {
 	width: 1920,
 	landscape: 380,
 	portrait: 270,
+	todayMaxW: 1200,
+	todayMargin: 80,
+	todayCx: 1000,
 	place: { w: 270, h: 360 },
 	caption: 32,
 	captionLine: 22,
@@ -78,6 +87,10 @@ const MOBILE: Layout = {
 	width: 390,
 	landscape: 270,
 	portrait: 200,
+	// Från en liggande bilds vänsterkant, så att den sidledes texten får plats före menyn.
+	todayMaxW: 230,
+	todayMargin: 24,
+	todayCx: 186,
 	place: { w: 200, h: 266 },
 	caption: 28,
 	captionLine: 20,
@@ -109,15 +122,27 @@ function sizeFor(layout: Layout, aspect: number): Size {
 	return { w, h: Math.round(w / aspect) }
 }
 
-// Dagens bild och första sidan fördelas på filerna som förut: fem, fyra och fyra.
+// Dagens bild: så stor som första skärmen rymmer, med bildtexten under, men högst todayMaxW bred.
+function todaySize(layout: Layout, aspect: number, screen: number): Size {
+	const room = screen - 2 * layout.todayMargin - layout.caption
+	const w = Math.round(Math.max(layout.portrait, Math.min(layout.todayMaxW, room * aspect)))
+	return { w, h: Math.round(w / aspect) }
+}
+
+// Hur långt under skärmkanten de andra bilderna börjar när dagens bild står ensam.
+const BELOW_FOLD = 40
+
+// Dagens bild först i mittenfilen; första sidan fördelas med fyra i varje fil.
 function firstEntries(today: SiggePhoto | null, photos: SiggePhoto[]): Entry[] {
-	const queue = today ? [today, ...photos] : photos
-	return queue.map((photo, i) => ({
+	const rest = photos.map((photo, i) => ({
 		key: `p${photo.id}`,
-		lane: i < PER_LANE + 1 ? 0 : i < 2 * PER_LANE + 1 ? 1 : 2,
+		lane: i < PER_LANE ? 0 : i < 2 * PER_LANE ? 1 : 2,
 		photo,
 	}))
+	return today ? [{ key: `p${today.id}`, lane: 1, photo: today }, ...rest] : rest
 }
+
+const TODAY_DATE = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "long" })
 
 // Det som betyder att man själv tar över rullningen.
 const TAKE_OVER = ["wheel", "touchstart", "keydown", "pointerdown"] as const
@@ -149,6 +174,10 @@ export function Knuff({
 	signedIn: boolean
 }) {
 	const [entries, setEntries] = useState<Entry[]>(() => firstEntries(today, photos))
+	// Dagens bilds post, som hänger ensam på första skärmen.
+	const todayKey = today ? `p${today.id}` : null
+	// Dagen bilden blev dagens bild; före åtta är det fortfarande gårdagens.
+	const featured = today?.last_featured_on ? serverDay(today.last_featured_on) : null
 	// Rutornas proportioner, när bilden är laddad, och om bilden kunde visas.
 	const [aspects, setAspects] = useState<Record<string, number>>({})
 	const [loaded, setLoaded] = useState<Record<string, "visad" | "saknas">>({})
@@ -241,31 +270,55 @@ export function Knuff({
 		const date = taken[entry.key]
 		const name = entry.photo?.uploaded_by_name
 		// Dagens bild börjar med dagens smeknamn.
-		const day = today && entry.key === `p${today.id}` ? nickname : null
+		const day = entry.key === todayKey ? nickname : null
 		const text = [day, date ? takenCaption(date) : null, name].filter(Boolean).join(" – ")
 		return text || null
 	}
 
+	/**
+	 * Varje fils rutor och, per ruta: rullningen där den hänger (anchor), var den hänger (top, filens
+	 * tak), hur länge (hang) och hur långt under taket den rör vid rutan före (ahead). Dagens bild
+	 * hänger mitt på första skärmen med nästa bild under skärmkanten, så att den första bild som
+	 * stiger upp i filen knuffar ut den; de andra filerna börjar då också under skärmkanten.
+	 */
 	const lanes = useMemo(() => {
+		const screen = (viewport.height * layout.width) / viewport.width
+		const { caption: CAPTION, gap: GAP, recoil: RECOIL } = layout
 		const lists: Entry[][] = layout.lanes.map(() => [])
 		for (const entry of entries) lists[layout.lanes.length === 1 ? 0 : entry.lane].push(entry)
+		const alone = entries.some(entry => entry.key === todayKey)
 		return layout.lanes.map((lane, l) => {
-			const blocks: Block[] = lists[l].map(entry => ({
-				key: entry.key,
-				entry,
-				size: sizeFor(layout, aspects[entry.key] ?? 3 / 2),
-			}))
+			const blocks: Block[] = lists[l].map(entry => {
+				const aspect = aspects[entry.key] ?? 3 / 2
+				return {
+					key: entry.key,
+					entry,
+					size: entry.key === todayKey ? todaySize(layout, aspect, screen) : sizeFor(layout, aspect),
+				}
+			})
 			// Sist den tomma platsen som är uppladdningen, för inloggade.
 			if (signedIn && l === layout.uploadLane) blocks.push({ key: "plats", entry: null, size: layout.place })
-			const anchors = [0]
+			const tops = blocks.map(block =>
+				block.key === todayKey ? Math.max(0, Math.round((screen - block.size.h - CAPTION) / 2)) : lane.ceiling,
+			)
+			const hangs = blocks.map((block, i) =>
+				block.key === todayKey
+					? Math.max(lane.hang, Math.round(screen + BELOW_FOLD - (tops[i] + block.size.h + CAPTION + GAP)))
+					: lane.hang,
+			)
+			const lead = alone && blocks.length > 0 && blocks[0].key !== todayKey
+				? Math.max(0, Math.round(screen + BELOW_FOLD - lane.ceiling + RECOIL))
+				: 0
+			const anchors = [lead]
+			const aheads = [0]
 			for (let i = 1; i < blocks.length; i++) {
-				anchors.push(
-					anchors[i - 1] + lane.hang + blocks[i - 1].size.h + layout.caption + layout.gap + layout.recoil,
-				)
+				const ahead = tops[i - 1] - lane.ceiling + blocks[i - 1].size.h + CAPTION + GAP
+				aheads.push(ahead)
+				anchors.push(anchors[i - 1] + hangs[i - 1] + ahead + RECOIL)
 			}
-			return { ...lane, blocks, anchors }
+			return { ...lane, blocks, anchors, tops, hangs, aheads }
 		})
-	}, [entries, aspects, signedIn, layout])
+	}, [entries, aspects, signedIn, layout, todayKey, viewport])
 
 	const scale = viewport.width / layout.width
 	const end = Math.max(...lanes.map(lane => lane.anchors[lane.anchors.length - 1] ?? 0))
@@ -557,27 +610,28 @@ export function Knuff({
 		const reduce = reducedMotion()
 		const s = window.scrollY / scale
 		const below = viewport.height / scale + 120
-		const { caption: CAPTION, gap: GAP, recoil: RECOIL, knockGrow: KNOCK_GROW } = layout
+		const { recoil: RECOIL, knockGrow: KNOCK_GROW } = layout
 		lanes.forEach((lane, l) => {
 			lane.blocks.forEach((block, i) => {
 				const node = nodes.current.get(`${l}-${i}`)
 				if (!node) return
 				const a = lane.anchors[i]
-				const b = a + lane.hang
+				const top = lane.tops[i]
+				const b = a + lane.hangs[i]
 				const last = i === lane.blocks.length - 1
-				// The block ahead's height: this block touches it at scroll `contact`, then stands still
-				// for RECOIL while the hit one leaves, then rises the rest of the way to the ceiling.
-				const ahead = i > 0 ? lane.blocks[i - 1].size.h + CAPTION + GAP : 0
+				// Where the block ahead ends, below the ceiling: this block touches it at scroll `contact`,
+				// then stands still for RECOIL while the hit one leaves, then rises the rest of the way.
+				const ahead = lane.aheads[i]
 				const contact = a - RECOIL - ahead
 				let y: number
 				let grow = 1
-				if (reduce || s < contact) y = lane.ceiling + a - (reduce ? 0 : RECOIL) - s
+				if (reduce || s < contact) y = top + a - (reduce ? 0 : RECOIL) - s
 				else if (s < contact + RECOIL) y = lane.ceiling + ahead
-				else if (s < a) y = lane.ceiling + a - s
-				else if (s <= b || last) y = lane.ceiling
+				else if (s < a) y = top + a - s
+				else if (s <= b || last) y = top
 				else {
 					// Knocked: out at three times the scroll speed, growing towards the viewer on top.
-					y = lane.ceiling - 3 * (s - b)
+					y = top - 3 * (s - b)
 					grow = 1 + (KNOCK_SCALE - 1) * Math.min(1, (s - b) / KNOCK_GROW)
 				}
 				const clamped = Math.round(Math.max(-1400, Math.min(below, y)))
@@ -632,7 +686,10 @@ export function Knuff({
 		const error = entry.file?.error ?? null
 		const pending = entry.photo === null
 		const preview = entry.file?.preview ?? null
-		const src = preview ?? (entry.photo ? fileProxyUrl(entry.photo.thumbnailUrl) : null)
+		// Miniatyrerna är högst 480 punkter; dagens bild är större än så och visar originalet.
+		const src =
+			preview ??
+			(entry.photo ? fileProxyUrl(entry.key === todayKey ? entry.photo.url : entry.photo.thumbnailUrl) : null)
 		const state = loaded[entry.key]
 		// Ringen medan bilden laddas upp, och medan bilden i rutan laddas.
 		const waiting = (pending && !error) || (src !== null && state === undefined)
@@ -708,10 +765,17 @@ export function Knuff({
 									ref={setNode(`${l}-${i}`)}
 									className="absolute top-0"
 									style={{
-										left: lane.cx - block.size.w / 2,
+										left: (block.key === todayKey ? layout.todayCx : lane.cx) - block.size.w / 2,
 										width: block.size.w,
-										transform: `translateY(${lane.ceiling + lane.anchors[i]}px)`,
+										transform: `translateY(${lane.tops[i] + lane.anchors[i]}px)`,
 									}}>
+									{/* Dagens bild säger det i sidled längs sin högra kant, som menyorden. */}
+									{block.key === todayKey && featured && (
+										<span
+											className={`absolute left-full top-0 whitespace-nowrap leading-[1.6] text-accent [writing-mode:vertical-rl] ${mobile ? "ml-1 text-[16px]" : "ml-4 text-[24px]"}`}>
+											Dagens bild, {TODAY_DATE.format(featured)}
+										</span>
+									)}
 									{entry?.photo ? (
 										<button
 											type="button"
@@ -785,7 +849,22 @@ export function Knuff({
 			{open !== null && gallery.some(entry => entry.key === open) && (
 				<Lightbox
 					images={gallery.map(entry => entry.photo!.url)}
-					captions={gallery.map(entry => caption(entry) ?? "")}
+					captions={gallery.map(entry => (
+						<>
+							{caption(entry)}
+							{/* En inloggad sätter dagen när filen inte sa den; null betyder läst utan datum. */}
+							{signedIn && taken[entry.key] === null && (
+								<DateForm
+									key={entry.key}
+									id={entry.photo!.id}
+									onSaved={photo => {
+										setEntries(prev => prev.map(item => (item.key === entry.key ? { ...item, photo } : item)))
+										setTaken(prev => ({ ...prev, [entry.key]: photo.taken_on ? serverDay(photo.taken_on) : null }))
+									}}
+								/>
+							)}
+						</>
+					))}
 					index={gallery.findIndex(entry => entry.key === open)}
 					onClose={() => {
 						setOpen(null)

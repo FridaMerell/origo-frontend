@@ -72,3 +72,66 @@ export async function fetchStoredFile(url: string, init: RequestInit = {}): Prom
   const source = fileProxyUrl(url)
   return source.startsWith("/") ? fetch(source, init) : fetch(source, { ...init, credentials: "include" })
 }
+
+/** De EXIF-uppgifter Lightbox visar; fält som filen saknar är undefined. */
+export type PhotoExif = {
+  taken?: Date
+  make?: string
+  model?: string
+  lens?: string
+  focalLength?: number
+  fNumber?: number
+  exposureTime?: number
+  iso?: number
+  latitude?: number
+  longitude?: number
+}
+
+// I en JPEG ligger EXIF först i filen och är högst 64 kB; andra format läses hela.
+const EXIF_RANGE = "bytes=0-131071"
+
+const exifCache = new Map<string, Promise<PhotoExif | null>>()
+
+/**
+ * Bildens EXIF-uppgifter, eller null när filen inte har några. Varje bild läses
+ * en gång; ett fel kastas vidare och prövas igen nästa gång.
+ */
+export function readPhotoExif(url: string, external = false): Promise<PhotoExif | null> {
+  const cached = exifCache.get(url)
+  if (cached) return cached
+  const reading = parsePhotoExif(url, external)
+  exifCache.set(url, reading)
+  reading.catch(() => exifCache.delete(url))
+  return reading
+}
+
+async function parsePhotoExif(url: string, external: boolean): Promise<PhotoExif | null> {
+  const load = async (init: RequestInit) => {
+    const response = external ? await fetch(url, init) : await fetchStoredFile(url, init)
+    if (!response.ok) throw new Error(`servern svarade ${response.status}`)
+    return { partial: response.status === 206, bytes: new Uint8Array(await response.arrayBuffer()) }
+  }
+  let { partial, bytes } = await load({ headers: { Range: EXIF_RANGE } })
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8
+  if (partial && !isJpeg) ({ bytes } = await load({}))
+
+  const { default: exifr } = await import("exifr")
+  const tags = await exifr.parse(bytes, { tiff: true, exif: true, gps: true, xmp: false, icc: false, iptc: false, jfif: false, ihdr: false })
+  if (!tags) return null
+  const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : undefined)
+  const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined)
+  const taken = tags.DateTimeOriginal ?? tags.CreateDate
+  const exif: PhotoExif = {
+    taken: taken instanceof Date && !Number.isNaN(taken.getTime()) ? taken : undefined,
+    make: text(tags.Make),
+    model: text(tags.Model),
+    lens: text(tags.LensModel),
+    focalLength: number(tags.FocalLength),
+    fNumber: number(tags.FNumber),
+    exposureTime: number(tags.ExposureTime),
+    iso: number(tags.ISO),
+    latitude: number(tags.latitude),
+    longitude: number(tags.longitude),
+  }
+  return Object.values(exif).some((value) => value !== undefined) ? exif : null
+}

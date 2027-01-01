@@ -16,8 +16,19 @@ export function browserApiUrl(path: string): URL {
   return url;
 }
 // Origos publika rotadress, utan avslutande snedstreck. Apparna ligger på
-// underdomäner till den. Används för absoluta adresser i JSON-LD.
-export const SITE_URL = (process.env.NEXT_PUBLIC_ORIGO_SITE_URL ?? "http://origo.test:3000").replace(/\/+$/, "");
+// underdomäner till den. Används för absoluta adresser i JSON-LD och metadata.
+// NEXT_PUBLIC_ORIGO_SITE_URL vinner om den är satt. Annars byggs adressen av
+// den publika API-adressen (api.<rot>) utan "api.", med samma protokoll. Bara
+// när API:t har en uttrycklig port, som i utveckling, används frontendens
+// utvecklingsadress.
+function resolveSiteUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_ORIGO_SITE_URL;
+  if (explicit) return explicit.replace(/\/+$/, "");
+  const api = new URL(PUBLIC_API_BASE_URL);
+  if (api.port) return `http://${api.hostname.replace(/^api\./, "")}:3000`;
+  return `${api.protocol}//${api.hostname.replace(/^api\./, "")}`;
+}
+export const SITE_URL = resolveSiteUrl();
 // En apps publika adress: en underdomän till rotadressen, som appHref bygger dem.
 export function siteAppUrl(id: string): string {
   const url = new URL(SITE_URL);

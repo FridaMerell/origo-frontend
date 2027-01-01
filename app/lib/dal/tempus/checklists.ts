@@ -39,6 +39,8 @@ export type TempusChecklist = {
   auto_add: boolean
   start_date: string | null
   end_date: string | null
+  /** Slutdatumet har passerat; inga nya registreringar mot checklistan. */
+  is_closed: boolean
   geo_area: string | null
   geo_area_name?: string | null
   locale: number | null

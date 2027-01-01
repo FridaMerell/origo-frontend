@@ -180,17 +180,22 @@ export const MAP_SERIES = [
 export type MapSeries = (typeof MAP_SERIES)[number]["key"]
 
 /**
- * Läget för de blad utsnittet visar i en serie för det valda året:
- * klara, misslyckade, under förberedelse och inte förladdade här (bladen
- * förladdas runt husen). years är alla upplagors år i utsnittet.
+ * Läget för de blad utsnittet visar i en serie för det valda året: klara,
+ * olästa, väntar på ett nytt försök (retrying), hämtas, och för många för att
+ * hämtas på en gång (too_many). years är alla upplagors år i utsnittet;
+ * stored när det senast sparade av de klara bladen sparades och now
+ * serverns tid, båda i sekunder, så att kartan vet när lagret ska läsas om.
  */
 export type SeriesStatus = {
   total: number
   ready: number
   failed: number
+  retrying: number
   preparing: number
   too_many: number
   years: number[]
+  stored: number
+  now: number
 }
 
 export const getSeriesStatus = (series: MapSeries, bbox: Bbox, year: number | null, signal?: AbortSignal) =>
@@ -280,7 +285,8 @@ export type ParishPhotoPage = {
 }
 
 export class HistoricalSourceError extends Error {
-  constructor(readonly status: number, message: string) {
+  /** code: backendens beskrivning av felet, t.ex. "indexing" när bladregistret läses in. */
+  constructor(readonly status: number, message: string, readonly code?: string) {
     super(message)
   }
 }
@@ -288,9 +294,9 @@ export class HistoricalSourceError extends Error {
 async function request<T>(params: Record<string, string>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/historical?${new URLSearchParams(params)}`, { signal })
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { detail?: unknown } | null
+    const body = (await response.json().catch(() => null)) as { detail?: unknown; code?: unknown } | null
     const detail = typeof body?.detail === "string" && body.detail ? body.detail : `Källan svarade med fel (${response.status}).`
-    throw new HistoricalSourceError(response.status, detail)
+    throw new HistoricalSourceError(response.status, detail, typeof body?.code === "string" ? body.code : undefined)
   }
   return response.json() as Promise<T>
 }

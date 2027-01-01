@@ -16,6 +16,8 @@ let cache: { key: string; scene: Scene; canvas: HTMLCanvasElement } | null = nul
 export function drawMilkyWay({ context, projection, ink, scene, view, width, height, ratio, skyAnchor, contrast }: Pen) {
 	const shown = 1 - dialShownAt(view.zoom)
 	if (shown <= 0.01) return
+	// En dold karta (display: none) har ingen storlek, och en tom yta går inte att rita med drawImage.
+	if (Math.round(width * ratio) < 1 || Math.round(height * ratio) < 1) return
 	const key = [view.azimuth, view.altitude, view.zoom, width, height, ratio, ink, contrast].join(":")
 	if (cache?.scene !== scene || cache.key !== key) {
 		const canvas = cache?.canvas ?? document.createElement("canvas")

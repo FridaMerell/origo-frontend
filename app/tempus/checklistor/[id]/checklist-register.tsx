@@ -38,6 +38,7 @@ export default function ChecklistRegister({
   rows,
   checklistId,
   checklistName,
+  checklistClosed,
   initialQuery = "",
   initialPage = 1,
   initialCount,
@@ -47,6 +48,7 @@ export default function ChecklistRegister({
   rows: RegisterRow[]
   checklistId: string
   checklistName: string
+  checklistClosed: boolean
   initialQuery?: string
   initialPage?: number
   initialCount: number
@@ -174,7 +176,8 @@ export default function ChecklistRegister({
           scientific: row.scientificName ?? "",
           stages,
         },
-        checklistItem: { id: row.id, checklistId, name: checklistName },
+        // En stängd checklista (slutdatum passerat) går inte att registrera mot.
+        checklistItem: checklistClosed ? undefined : { id: row.id, checklistId, name: checklistName },
       }))
   }
 

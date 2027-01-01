@@ -161,6 +161,7 @@ export default async function ChecklistDetailPage({ params, searchParams }: Page
             rows={registerRows}
             checklistId={id}
             checklistName={checklist.name}
+            checklistClosed={checklist.is_closed}
             initialQuery={searchQuery}
             initialPage={currentPage}
             initialCount={registerPage.count}

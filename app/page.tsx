@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import RootHome from "./root-home";
 import { TENANTS, type TenantId } from "@/app/lib/tenant";
-import { JsonLd, PERSON_REF, WEBSITE_REF, webApplication } from "@/app/components/ui/JsonLd";
+import { JsonLd, PERSON_REF, WEBSITE_REF, pageMetadata, webApplication } from "@/app/components/ui/JsonLd";
+
+const title = "Fåvitsko – Origo och dess webbapplikationer";
+const description = "Samlingsapplikation för en radda appar med helt skilda användningsområden";
 
 export const metadata: Metadata = {
-  title: "Fåvitsko – Origo och dess webbapplikationer",
-  description: "Samlingsapplikation för en radda appar med helt skilda användningsområden",
+  title,
+  description,
+  ...pageMetadata({ path: "/", title, description }),
 };
 
 const jsonLd = {

@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { JsonLd, PERSON_REF, webPage } from "@/app/components/ui/JsonLd";
+import { JsonLd, PERSON_REF, pageMetadata, webPage } from "@/app/components/ui/JsonLd";
+
+const title = "Integritet och cookies | Origo";
+const description =
+  "Vilka uppgifter Origo sparar, varför, vilka cookies som används och hur du kommer åt eller raderar dina uppgifter.";
 
 export const metadata: Metadata = {
-  title: "Integritet och cookies | Origo",
-  description:
-    "Vilka uppgifter Origo sparar, varför, vilka cookies som används och hur du kommer åt eller raderar dina uppgifter.",
+  title,
+  description,
+  ...pageMetadata({ path: "/integritet", title, description }),
 };
 
 const COOKIES: { name: string; purpose: string; lifetime: string }[] = [

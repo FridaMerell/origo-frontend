@@ -2,15 +2,18 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getApsisPlace } from "@/app/actions/apsis";
 import { getApsisPost } from "@/app/lib/dal";
-import { JsonLd, webPage } from "@/app/components/ui/JsonLd";
+import { JsonLd, pageMetadata, webPage } from "@/app/components/ui/JsonLd";
 import PostView from "./post-view";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const post = await getApsisPost(id);
+  const title = `${post?.name || "Okänd kyrka"} | Apsis`;
+  const description = "En kyrkoabsid ur samlingen.";
   return {
-    title: `${post?.name || "Okänd kyrka"} | Apsis`,
-    description: "En kyrkoabsid ur samlingen.",
+    title,
+    description,
+    ...pageMetadata({ path: `/kyrka/${id}`, app: "apsis", title, description }),
   };
 }
 

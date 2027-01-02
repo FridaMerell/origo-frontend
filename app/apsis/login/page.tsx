@@ -7,6 +7,7 @@ import { LogoMark } from "@/app/apsis/ui/LogoMark";
 export const metadata: Metadata = {
   title: `Logga in | ${TENANTS.apsis.name}`,
   description: `Logga in på ${TENANTS.apsis.name}`,
+  robots: { index: false, follow: true },
 };
 
 export default async function ApsisLoginPage({

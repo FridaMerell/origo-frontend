@@ -51,9 +51,23 @@ export default function ApsisShell({ initialMode, children }: { initialMode: Col
       {/* The sign's bottom row, in the same column as the menu and the content. */}
       <footer className="container mt-12 text-text-muted">
         <div className="flex flex-col items-center justify-between gap-3 border-t-4 border-double border-text py-5 text-sm max-md:mx-6 sm:flex-row">
-          <p>
-            Apsis <span className="text-text-faint">·</span> ORIGO {ORIGO_VERSION}
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <p>
+              Apsis <span className="text-text-faint">·</span> ORIGO {ORIGO_VERSION}
+            </p>
+            <a
+              href={siteHrefs.origo ? `${siteHrefs.origo}om/apsis` : "#"}
+              className="no-underline hover:text-accent hover:underline"
+            >
+              Om Apsis
+            </a>
+            <a
+              href={siteHrefs.origo ? `${siteHrefs.origo}integritet` : "#"}
+              className="no-underline hover:text-accent hover:underline"
+            >
+              Integritet
+            </a>
+          </div>
           <nav aria-label="Systerplatser" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             {APP_LINKS.filter((site) => site.id !== "apsis").map((site) => (
               <a
@@ -64,12 +78,6 @@ export default function ApsisShell({ initialMode, children }: { initialMode: Col
                 {site.name}
               </a>
             ))}
-            <a
-              href={siteHrefs.origo ? `${siteHrefs.origo}integritet` : "#"}
-              className="no-underline hover:text-accent hover:underline"
-            >
-              Integritet
-            </a>
           </nav>
         </div>
       </footer>

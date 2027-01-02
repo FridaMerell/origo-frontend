@@ -7,6 +7,7 @@ import { LogoMark } from "@/app/flux/ui/LogoMark";
 export const metadata: Metadata = {
   title: `Logga in | ${TENANTS.flux.name}`,
   description: `Logga in på ${TENANTS.flux.name}`,
+  robots: { index: false, follow: true },
 };
 
 export default async function FluxLoginPage({

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { FACILITY_COOKIE, VERSO_MODE_COOKIE } from "@/app/lib/config";
 import { getVersoDashboard } from "@/app/lib/dal/verso";
-import { VersoDataProvider } from "@/app/verso/_state/verso-context";
+import { getCurrentUser } from "@/app/lib/dal/auth";import { VersoDataProvider } from "@/app/verso/_state/verso-context";
 import { NavProgressBar } from "@/app/lib/nav-progress";
 import { Splash } from "@/app/components/ui/Splash";
 import { TENANT_FONTS } from "@/app/lib/tenant-fonts";
@@ -33,6 +33,8 @@ export default async function VersoLayout({ children }: { children: ReactNode })
 }
 
 async function VersoData({ children, mode }: { children: ReactNode; mode: VersoMode }) {
+  // Signed out, only the start page is reachable here: it is a landing page of its own, without the shell.
+  if (!(await getCurrentUser())) return children;
   const cookieStore = await cookies();
   const selectedId = cookieStore.get(FACILITY_COOKIE)?.value;
   const dashboard = await getVersoDashboard(selectedId, new Date().getFullYear());

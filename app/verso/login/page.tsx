@@ -7,6 +7,7 @@ import { LogoMark } from "@/app/verso/ui/LogoMark";
 export const metadata: Metadata = {
   title: `Logga in | ${TENANTS.verso.name}`,
   description: `Logga in på ${TENANTS.verso.name}`,
+  robots: { index: false, follow: true },
 };
 
 export default async function VersoLoginPage({

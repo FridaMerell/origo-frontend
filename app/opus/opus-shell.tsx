@@ -38,10 +38,22 @@ const OpusShell = ({ initialMode, children }: { initialMode: ColorMode | null; c
 			<main className='container py-10 flex-1'>{children}</main>
 			<footer className='mt-12 border-t border-border bg-surface text-text-muted'>
 				<div className='container flex flex-col items-center justify-between gap-3 px-6 py-5 text-sm sm:flex-row sm:px-12'>
-					<p className='font-mono'>
-						Opus <span className='text-text-faint'>·</span> ORIGO{" "}
-						{ORIGO_VERSION}
-					</p>
+					<div className='flex flex-wrap items-center justify-center gap-x-4 gap-y-2'>
+						<p className='font-mono'>
+							Opus <span className='text-text-faint'>·</span> ORIGO{" "}
+							{ORIGO_VERSION}
+						</p>
+						<a
+							href={siteHrefs.origo ? `${siteHrefs.origo}om/opus` : "#"}
+							className='no-underline hover:text-accent hover:underline'>
+							Om Opus
+						</a>
+						<a
+							href={siteHrefs.origo ? `${siteHrefs.origo}integritet` : "#"}
+							className='no-underline hover:text-accent hover:underline'>
+							Integritet
+						</a>
+					</div>
 					<nav aria-label='Systerplatser' className='flex flex-wrap items-center justify-center gap-x-4 gap-y-2'>
 						{APP_LINKS.filter(site => site.id !== "opus").map(site => (
 							<a
@@ -51,11 +63,6 @@ const OpusShell = ({ initialMode, children }: { initialMode: ColorMode | null; c
 								{site.name}
 							</a>
 						))}
-						<a
-							href={siteHrefs.origo ? `${siteHrefs.origo}integritet` : "#"}
-							className='no-underline hover:text-accent hover:underline'>
-							Integritet
-						</a>
 					</nav>
 				</div>
 			</footer>

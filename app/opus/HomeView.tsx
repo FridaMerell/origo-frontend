@@ -6,41 +6,290 @@ import Divider from "./ui/Divider"
 import { useWorks } from "./_state/opus-context"
 import type { ReadingProgressOverview, Work } from "../lib/dal/opus"
 import opus from "./assets/opus.png"
+import { APP_DESCRIPTION } from "../lib/app-descriptions"
+import { siteAppUrl } from "../lib/config"
+import { TENANTS, type TenantId } from "../lib/tenant"
 import Image from "next/image"
 import NewWorkForm from "./forms/NewWorkForm"
 import { SelectField, TextField } from "./forms/Fields/Fields"
-import { useMemo, useState } from "react"
+import React, { useMemo, useState } from "react"
 import Link from "next/link"
+
+/** Vad Opus gör, i den ordning man möter det: först boken, sedan det man gör med den. */
+const PARTS: { name: string; body: string }[] = [
+	{ name: "Utgåvor", body: "Ladda upp upphovsrättsfria böcker som .docx, EPUB, PDF, .txt, .md eller HTML. Ett verk kan ha flera utgåvor." },
+	{ name: "Jämförelse", body: "Bläddra i utgåvorna samtidigt och jämför olika versioner av samma verk." },
+	{ name: "Anteckningar", body: "Skriv anteckningar, hänvisningar och definitioner i alla verk." },
+	{ name: "Ordlistor", body: "Samla ord och definitioner i egna ordlistor, och använd andras." },
+	{ name: "Glosförhör", body: "Förhör dig på dina ord, ett språk i taget." },
+	{ name: "Bokmärken", body: "Spara bokmärken i alla verk och utgåvor, och fortsätt läsa där du slutade." },
+]
+
+/** Markeringen för ord med definition, som i läsaren (_text/highlight.tsx, TERM_MARK_CLASS). */
+const TERM_MARK = "bg-transparent text-primary underline decoration-dotted decoration-primary/60 underline-offset-4"
+
+/**
+ * Ett ord med definition. Ordlisterutan öppnas när man håller över ordet eller går till det med
+ * tangentbordet, som i läsaren (highlight.tsx, Term och TermCard).
+ */
+/** Minsta avstånd mellan ordlisterutan och fönstrets kant, och rutans bredd (som i highlight.tsx). */
+const TERM_EDGE = 12
+const TERM_CARD_WIDTH = 240
+
+function Term({ word, modern, explanation }: { word: string; modern: string; explanation: string }) {
+	const [shift, setShift] = useState(0)
+	const [above, setAbove] = useState(false)
+
+	// Som läsarens Term: rutan flyttas i sidled så att den hålls innanför fönstret, och öppnas
+	// uppåt när ordet ligger långt ned i fönstret.
+	function place(event: React.SyntheticEvent<HTMLSpanElement>) {
+		const rect = event.currentTarget.getBoundingClientRect()
+		const viewport = document.documentElement.clientWidth
+		const width = Math.min(TERM_CARD_WIDTH, viewport - 2 * TERM_EDGE)
+		setShift(Math.max(TERM_EDGE - rect.left, Math.min(0, viewport - TERM_EDGE - width - rect.left)))
+		setAbove(rect.top > window.innerHeight * 0.6)
+	}
+
+	return (
+		<span
+			tabIndex={0}
+			onPointerEnter={place}
+			onFocus={place}
+			className={`group/term relative inline-block cursor-help indent-0 rounded-[2px] ${FOCUS}`}>
+			<mark className={TERM_MARK}>{word}</mark>
+			<span
+				style={{ left: shift }}
+				className={`pointer-events-none absolute z-30 hidden w-60 max-w-[calc(100vw-24px)] rounded-md bg-bg p-3 text-left text-[13px] font-normal text-text shadow-xl ring-1 ring-text/15 transition-opacity starting:opacity-0 group-hover/term:block group-focus-within/term:block ${
+					above ? "bottom-full mb-2" : "top-full mt-2"
+				}`}>
+				<span className='block text-[10px] uppercase tracking-[0.2em] text-text-muted'>Ordlista</span>
+				<span className='mt-1 block font-display text-lg font-bold text-text'>{word}</span>
+				<span className='mt-1 block text-text'>
+					Modernt: <span className='font-medium text-text'>{modern}</span>
+				</span>
+				<span className='mt-1 block text-text'>{explanation}</span>
+			</span>
+		</span>
+	)
+}
+
+/** Sätter vilken rad vars anteckning är markerad; ParallelExample ger den. */
+const NoteHover = React.createContext<(row: number | null) => void>(() => {})
+
+/** Ett ord med en anteckning: samma markering, och anteckningen bredvid raden markeras när man håller över ordet. */
+function Noted({ row, children }: { row: number; children: string }) {
+	const setHovered = React.useContext(NoteHover)
+	return (
+		<mark
+			tabIndex={0}
+			onPointerEnter={() => setHovered(row)}
+			onPointerLeave={() => setHovered(null)}
+			onFocus={() => setHovered(row)}
+			onBlur={() => setHovered(null)}
+			className={`cursor-pointer rounded-[2px] ${TERM_MARK} ${FOCUS}`}>
+			{children}
+		</mark>
+	)
+}
+
+/**
+ * Första Moseboken 1:1–3 i tre utgåvor, byggd som läsarens parallelltabell (_reader/ParallelTable.tsx):
+ * samma kolumnhuvud, färgstreck och radnummer, ord med definition och en anteckning i spalten bredvid
+ * (_reader/AnnotationColumn.tsx, AnnotationCard.tsx). Latinet och King James Version som BibleGateway
+ * återger dem; Karl XII:s bibel som Wikipedia återger den. Bara att titta på.
+ */
+/** Utgåvornas färger i läsarens ordning (_ui/editions.ts, EDITION_COLORS och BAR_CLASS). */
+const PARALLEL: {
+	columns: { title: string; sub: string; color: string; bar: string; border: string }[]
+	rows: { cells: React.ReactNode[]; note?: { column: number; target: string; body: string } }[]
+} = {
+	columns: [
+		{
+			title: "Vulgata",
+			sub: "Latin",
+			color: "primary",
+			bar: "bg-primary",
+			border: "border-l-primary/50 group-hover/row:border-l-primary",
+		},
+		{
+			title: "Karl XII:s bibel",
+			sub: "Svenska, 1703",
+			color: "secondary",
+			bar: "bg-secondary",
+			border: "border-l-secondary/50 group-hover/row:border-l-secondary",
+		},
+		{
+			title: "King James Version",
+			sub: "Engelska",
+			color: "accent",
+			bar: "bg-accent",
+			border: "border-l-accent/50 group-hover/row:border-l-accent",
+		},
+	],
+	rows: [
+		{
+			cells: [
+				"In principio creavit Deus caelum et terram.",
+				"I Begynnelsen skapade Gudh Himmel och Jord.",
+				"In the beginning God created the heaven and the earth.",
+			],
+		},
+		{
+			cells: [
+				<>
+					Terra autem erat inanis et vacua, et tenebrae erant super faciem <Noted row={1}>abyssi</Noted>: et spiritus Dei
+					ferebatur super aquas.
+				</>,
+				<>
+					Och jorden war öde och <Term word='toom' modern='tom' explanation='Äldre stavning av tom.' />, och mörker
+					war på <Term word='diupet' modern='djupet' explanation='Äldre stavning av djupet.' />, och Gudz Ande{" "}
+					<Term word='swäfde' modern='svävade' explanation='Preteritum av sväva.' /> öfwer watnet.
+				</>,
+				"And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters.",
+			],
+			note: {
+				column: 0,
+				target: "abyssi",
+				body: "Avgrundens. Karl XII:s bibel har diupet, King James Version the deep.",
+			},
+		},
+		{
+			cells: [
+				"Dixitque Deus: Fiat lux. Et facta est lux.",
+				<>
+					Och Gudh sade: Warde Lius, och thet{" "}
+					<Term word='wardt' modern='vart' explanation='Preteritum av varda, som betyder bli. I dag heter det oftast blev.' /> lius.
+				</>,
+				"And God said, Let there be light: and there was light.",
+			],
+		},
+	],
+}
+
+/** Samma spaltmall som läsarens tabell, med anteckningsspalten till höger. Överraden använder den också. */
+const READER_COLUMNS = "lg:grid-cols-[44px_repeat(3,minmax(0,1fr))_16rem]"
+
+/** Utgåvans namn med dess färg (_reader/EditionLabel.tsx). */
+function EditionName({ column }: { column: number }) {
+	const { title, bar } = PARALLEL.columns[column]
+	return (
+		<span className='inline-flex min-w-0 items-center gap-2 font-display text-sm italic text-text-muted'>
+			<span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${bar}`} />
+			<span className='truncate'>{title}</span>
+		</span>
+	)
+}
+
+/** Anteckningen i spalten bredvid raden; den markeras när man håller över raden (_reader/AnnotationCard.tsx). */
+function NoteCard({ row, column, body, active }: { row: number; column: number; body: string; active: boolean }) {
+	return (
+		<div
+			className={`rounded-sm px-4 py-3 text-sm transition-colors ${
+				active ? "bg-foreground text-bg" : "border border-border bg-surface text-text"
+			}`}>
+			<p className={`mb-1 font-mono text-xs uppercase tracking-widest ${active ? "text-bg/60" : "text-text/60"}`}>
+				Rad {row} · {PARALLEL.columns[column].title}
+			</p>
+			<p className='line-clamp-3'>{body}</p>
+		</div>
+	)
+}
+
+/** Läsarens parallellvy med tre utgåvor: tabellen på breda skärmar, ett kort per rad på smala. */
+function ParallelExample() {
+	const [hovered, setHovered] = useState<number | null>(null)
+
+	return (
+		<NoteHover.Provider value={setHovered}>
+		<div>
+			{/* Bred skärm: som _reader/ParallelTable.tsx och AnnotationColumn.tsx. */}
+			<div className={`hidden lg:grid ${READER_COLUMNS}`}>
+				<div className='col-span-4 grid grid-cols-subgrid items-stretch rounded-tl-xl border border-border bg-secondary text-bg'>
+					<div className='flex items-center py-4 pl-4 font-display oldstyle-nums'>#</div>
+					{PARALLEL.columns.map(column => (
+						<div key={column.title} className='flex min-w-0 gap-2'>
+							<div className={`w-1.5 shrink-0 border-l border-surface ${column.bar}`} />
+							<div className='flex min-w-0 flex-col justify-center px-2 py-2.5'>
+								<span className='font-display text-base leading-snug'>{column.title}</span>
+								<span className='font-display text-xs italic text-bg/70'>{column.sub}</span>
+							</div>
+						</div>
+					))}
+				</div>
+				<div className='px-4 py-4 font-mono text-xs tracking-widest uppercase'>Marginalnotiser</div>
+				{PARALLEL.rows.map((row, index) => (
+					<React.Fragment key={index}>
+						<div
+							onMouseEnter={() => setHovered(index)}
+							onMouseLeave={() => setHovered(current => (current === index ? null : current))}
+							className='group/row col-span-4 grid grid-cols-subgrid bg-surface duration-200 hover:bg-primary/5'>
+							<div className='flex items-center border-x border-b border-border pl-4 font-display text-sm text-text-muted oldstyle-nums'>
+								{index + 1}
+							</div>
+							{/* Cellerna som i _reader/Cell.tsx: utgåvans färg i vänsterkanten, starkare när man håller över raden. */}
+							{row.cells.map((cell, column) => (
+								<p
+									key={column}
+									className={`border-r border-b border-l-5 border-border px-3 py-4 font-display text-base leading-relaxed text-text duration-200 ${PARALLEL.columns[column].border}`}>
+									{cell}
+								</p>
+							))}
+						</div>
+						<div className='relative py-2 pr-2 pl-5'>
+							{row.note && (
+								<>
+									<div className='absolute top-6 left-0 h-px w-5 bg-border' />
+									<NoteCard row={index + 1} column={row.note.column} body={row.note.body} active={hovered === index} />
+								</>
+							)}
+						</div>
+					</React.Fragment>
+				))}
+			</div>
+
+			{/* Smal skärm: ett kort per rad med utgåvorna under varandra, som _reader/MobileRows.tsx. */}
+			<div className='flex flex-col gap-5 lg:hidden'>
+				{PARALLEL.rows.map((row, index) => (
+					<section key={index} className='rounded-xl border border-border bg-surface shadow-md'>
+						<div className='border-b border-border px-5 py-1.5'>
+							<span className='font-display text-sm italic text-text-muted oldstyle-nums'>Rad {index + 1}</span>
+						</div>
+						{row.cells.map((cell, column) => (
+							<div key={column} className='border-b border-dashed border-border px-5 py-4 last:border-b-0'>
+								<EditionName column={column} />
+								<p className='mt-1 font-display text-base leading-relaxed text-text'>{cell}</p>
+							</div>
+						))}
+						{row.note && (
+							<div className='rounded-b-xl border-t border-border bg-bg/60 px-5 py-4'>
+								<div className='flex items-baseline justify-between gap-3'>
+									<EditionName column={row.note.column} />
+									<span className='shrink-0 font-body text-xs uppercase tracking-widest text-text-muted'>Anteckning</span>
+								</div>
+								<p className='mt-1 font-display italic text-text-muted'>»{row.note.target}»</p>
+								<p className='mt-1 font-display text-sm leading-relaxed text-text'>{row.note.body}</p>
+							</div>
+						)}
+					</section>
+				))}
+			</div>
+		</div>
+		</NoteHover.Provider>
+	)
+}
 
 function SignedOut() {
 	return (
-		<section className='container py-12 sm:py-16'>
-			<div className='grid gap-12 border-b border-border pb-12 lg:grid-cols-[1fr_.8fr] lg:gap-20 lg:pb-16'>
-				<div className='order-2 lg:order-1'>
-					<h1 className='font-display text-5xl font-semibold tracking-tight text-text sm:text-6xl'>
-						Opus
-					</h1>
-					<p className='mt-5 font-display text-2xl leading-tight text-text sm:text-3xl mb-2'>
-						Läs böcker och jämför utgåvor.
-					</p>
-					<p className={"text-text-muted"}>
-						I Opus kan du ladda upp copyright-fira böcker i .docx, epub, .txt,
-						och PDF-format. Ladda upp flera utgåvor för att följa textens
-						förändringar över tid och genom olika tolkningar eller
-						översättningar.
-						<br />
-						<br />
-						Det finns också stöd för anteckningar, definitioner, och
-						synkroniserad läsning på olika enheter.
-					</p>
+		<div className='flex flex-col'>
+			{/* Överst: rubriken och vad Opus gör i den breda spalten, inloggningen i ett kort som läsarens i den smala. */}
+			<section className='grid items-start gap-12 pt-4 lg:grid-cols-12 lg:gap-x-16 lg:gap-y-14 lg:pt-8'>
+				<div className='min-w-0 lg:col-span-8'>
+					<h1 className='font-display text-5xl font-bold tracking-tight text-text sm:text-7xl'>Läsverktyg<br/> för historiska verk</h1>
+					<p className='mt-4 font-display text-md leading-snug text-text-muted sm:text-xl'>Läs böcker, jämför olika utgåvor, och plugga in glosor.</p>
 				</div>
-				<div className='order-1 border-l border-primary pl-6 sm:pl-8 lg:order-2'>
-					<h2 className='font-display text-2xl font-semibold text-text'>
-						Logga in
-					</h2>
-					<p className='mt-2 text-sm leading-6 text-text-muted'>
-						Använd dina Origo-uppgifter.
-					</p>
+				<div className='rounded-xl border border-border bg-surface px-5 py-6 shadow-md sm:px-8 sm:py-8 lg:col-span-4 lg:row-span-2 lg:mt-3'>
+					<h2 className='font-display text-2xl font-semibold text-text'>Logga in</h2>
+					<p className='mt-2 text-sm leading-6 text-text-muted'>Använd dina Origo-uppgifter.</p>
 					<div className='mt-6'>
 						<LoginForm
 							variant='tenant'
@@ -48,10 +297,46 @@ function SignedOut() {
 						/>
 					</div>
 				</div>
+				<div className='min-w-0 lg:col-span-8'>
+					<h2 className='font-display text-2xl font-semibold text-text'>I Opus</h2>
+					<ul className='mt-4 grid sm:grid-cols-2 sm:gap-x-12'>
+						{PARTS.map(part => (
+							<li key={part.name} className='border-t border-border py-4'>
+								<h3 className='font-display text-lg font-semibold text-text'>{part.name}</h3>
+								<p className='mt-1 text-sm leading-6 text-text-muted'>{part.body}</p>
+							</li>
+						))}
+					</ul>
+				</div>
+			</section>
+
+			<div className='mt-16 min-w-0 lg:mt-24'>
+				<ParallelExample />
 			</div>
-		</section>
+
+			<section className='mt-16 border-t border-border-strong pt-8'>
+				<h2 className='font-display text-xl font-semibold text-text'>Fler appar i Origo</h2>
+				<ul className='mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3'>
+					{OTHER_APPS.map(app => (
+						<li key={app.id}>
+							<a
+								href={siteAppUrl(app.id)}
+								className='font-display text-base font-semibold text-text no-underline hover:text-primary hover:underline'>
+								{app.name}
+							</a>
+							<p className='mt-1 text-sm leading-6 text-text-muted'>{APP_DESCRIPTION[app.id]}</p>
+						</li>
+					))}
+				</ul>
+			</section>
+		</div>
 	)
 }
+
+/** De andra Origo-apparna, med namn och beskrivningarna från Origos startsida. */
+const OTHER_APPS = (Object.keys(TENANTS) as TenantId[])
+	.filter(id => id !== "opus")
+	.map(id => ({ id, name: TENANTS[id].name }))
 
 /** Synlig fokusmarkering för tangentbordsnavigering, samma som Opus formulärfält. */
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"

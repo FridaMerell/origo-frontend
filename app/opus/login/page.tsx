@@ -7,6 +7,7 @@ import opusIllustration from "../assets/dagsvarmare.png";
 export const metadata: Metadata = {
   title: `Logga in | ${TENANTS.opus.name}`,
   description: `Logga in på ${TENANTS.opus.name}`,
+  robots: { index: false, follow: true },
 };
 
 export default async function OpusLoginPage({

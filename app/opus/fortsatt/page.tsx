@@ -5,7 +5,7 @@ import type { ReadingProgressOverview } from "@/app/lib/dal/opus"
 import { readingProgressApi } from "../_actions/actions"
 
 export const metadata: Metadata = {
-	title: "Fortsätt läsa | Origo Opus",
+	title: "Fortsätt läsa | Opus",
 	description: "Böckerna du läser, där du slutade",
 }
 

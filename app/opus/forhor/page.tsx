@@ -4,7 +4,7 @@ import { listEntryLanguages } from "../_actions/lexical-entry-actions"
 import { languageName } from "../ordlistor/lexical-forms"
 
 export const metadata: Metadata = {
-	title: "Glosförhör | Origo Opus",
+	title: "Glosförhör | Opus",
 	description: "Välj ett språk att förhöra dig på",
 }
 

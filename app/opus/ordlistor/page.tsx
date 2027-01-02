@@ -3,7 +3,7 @@ import { listGlossaries } from "../_actions/glossary-actions"
 import GlossariesView from "./GlossariesView"
 
 export const metadata: Metadata = {
-	title: "Ordlistor | Origo Opus",
+	title: "Ordlistor | Opus",
 	description: "Dina och andras ordlistor med ord och definitioner",
 }
 

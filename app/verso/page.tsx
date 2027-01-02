@@ -9,7 +9,7 @@ import HomeView from "./home-view";
 
 const HEATING_WINDOW_MS = 2 * 60 * 60 * 1000;
 
-const PUBLIC_TITLE = "Verso | Origo";
+const PUBLIC_TITLE = "Besök, planering och ekonomi för sommarstugan | Verso";
 const PUBLIC_DESCRIPTION = "Besökskalender, planering, ekonomi och viktiga dokument för hus och sommarstugor, och underlag för husets historia.";
 
 export async function generateMetadata(): Promise<Metadata> {

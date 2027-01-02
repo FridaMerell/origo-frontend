@@ -1,7 +1,34 @@
+import { readdirSync } from "node:fs"
+import path from "node:path"
 import type { NextConfig } from "next"
 
+// Första sökvägsdelen för varje sida i en mapp under app/, räknad när servern
+// byggs (i dev: när den startar). proxy.ts skickar bara en utloggad besökare
+// till login när sökvägen finns; en påhittad adress får appens 404 i stället.
+// Routegrupper som (selected-project) räknas om till sina barn, _mappar är
+// privata och [...not-found] är appens egen 404. Annan [param] på första nivån
+// gör att alla sökvägar räknas som sidor ("*").
+function routeSegments(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("_") && entry.name !== "[...not-found]")
+    .flatMap((entry) => {
+      if (entry.name.startsWith("(")) return routeSegments(path.join(dir, entry.name))
+      return entry.name.startsWith("[") ? ["*"] : [entry.name]
+    })
+}
+
+const appDir = path.join(process.cwd(), "app")
+const ROUTE_SEGMENTS = Object.fromEntries(
+  ["", "verso", "flux", "tempus", "opus", "apsis", "caelus", "sigishund"].map((tenant) => [
+    tenant,
+    routeSegments(path.join(appDir, tenant)),
+  ]),
+)
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  env: {
+    ROUTE_SEGMENTS: JSON.stringify(ROUTE_SEGMENTS),
+  },
   // Deploys run .next/standalone so the image doesn't carry the full node_modules.
   output: "standalone",
   outputFileTracingIncludes: {

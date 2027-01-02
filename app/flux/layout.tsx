@@ -7,7 +7,7 @@ import { MODE_KEYS } from "@/app/components/ui/mode-keys";
 import { readStoredMode } from "@/app/lib/color-mode";
 
 export const metadata = {
-  title: "Flux | Origo",
+  title: "Flux | Fåvitsko",
   description: "Planera projekt, milstolpar och uppgifter, och designa projektets datamodell, API och skärmar.",
 };
 

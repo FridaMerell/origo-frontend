@@ -21,16 +21,25 @@ function isPaginatedEnvelope<T>(body: unknown): body is Page<T> {
 /**
  * Fetches a `{ results, count, next, previous }` collection endpoint, tolerating a plain array response too.
  * Without a session it returns an empty page, unless `allowAnonymous` is set for an endpoint the API serves publicly.
+ * `shared` (en läsare från `sharedOrigoJson`) hämtar den utloggade läsningen ur den delade
+ * cachen: utan session beror svaret bara på adressen. Inte för adresser som skiftar per
+ * besök (Sigishunds slumpfrö): varje variant blir en egen post i cachen.
  */
 export async function fetchPage<T>(
   path: string,
   params?: QueryParams,
-  { allowAnonymous = false }: { allowAnonymous?: boolean } = {}
+  { allowAnonymous = false, shared }: { allowAnonymous?: boolean; shared?: (path: string) => Promise<unknown> } = {}
 ): Promise<Page<T>> {
   const empty: Page<T> = { results: [], count: 0, next: null, previous: null }
 
   const { sessionId, csrfToken } = await getSessionCookies()
   if (!sessionId && !allowAnonymous) return empty
+
+  // Den delade läsningen är samma utloggade anrop, så ett misslyckat görs inte om direkt.
+  if (!sessionId && shared) {
+    const body = await shared(`${path}${buildQuery(params)}`)
+    return body === null ? empty : toPage<T>(body)
+  }
 
   const response = await fetchOrigoApi(
     `${path}${buildQuery(params)}`,

@@ -8,7 +8,7 @@ import {
 import { AnslutningarView } from "./anslutningar-view";
 
 export const metadata: Metadata = {
-  title: "Anslutningar | Origo",
+  title: "Anslutningar | Fåvitsko",
   description: "Hus, inbjudningar och din personliga API-token.",
 };
 

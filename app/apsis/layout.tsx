@@ -9,7 +9,7 @@ import { readStoredMode } from "@/app/lib/color-mode";
 import { TENANT_FONTS } from "@/app/lib/tenant-fonts";
 
 export const metadata = {
-  title: "Apsis | Origo",
+  title: "Apsis | Fåvitsko",
   description: "En bildsamling av kyrkoabsider.",
 };
 

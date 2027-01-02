@@ -6,7 +6,7 @@ import AnnotationsView from "./AnnotationsView"
 const EMPTY: AnnotationPage = { results: [], count: 0, next: null, previous: null, page_size: 50, total: 0, works: [], kinds: {} }
 
 export const metadata: Metadata = {
-	title: "Anteckningar | Origo Opus",
+	title: "Anteckningar | Opus",
 	description: "Dina anteckningar, hänvisningar och definitioner i alla verk",
 }
 

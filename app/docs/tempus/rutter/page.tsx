@@ -4,7 +4,7 @@ import { DocShell } from "../../doc-shell"
 import { TempusDocsNav } from "../tempus-docs-nav"
 
 export const metadata: Metadata = {
-  title: "Rutter — Tempus API",
+  title: "Rutter – Tempus API | Fåvitsko",
   description: "Planera rutter med stopp och få föreslagna stopp längs vägen i Tempus API.",
 }
 

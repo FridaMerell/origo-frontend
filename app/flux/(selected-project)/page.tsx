@@ -6,7 +6,7 @@ import { pageMetadata } from "@/app/components/ui/JsonLd";
 import HomeView from "@/app/flux/home-view"
 import FluxLanding from "@/app/flux/home/landing"
 
-const PUBLIC_TITLE = "Flux | Origo";
+const PUBLIC_TITLE = "Projektplanering med design | Flux";
 const PUBLIC_DESCRIPTION = "Projekthantering där projektet också beskrivs tekniskt, så noga att koden kan genereras ur beskrivningen.";
 
 export async function generateMetadata(): Promise<Metadata> {

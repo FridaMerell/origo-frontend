@@ -2,10 +2,11 @@ import { getCurrentUser } from "@/app/lib/dal/auth"
 import { getPhotoOfTheDay, getRandomSiggePhotos, SELECTION } from "@/app/lib/dal/sigishund"
 import { Knuff } from "./knuff"
 import { JsonLd, pageMetadata, webApplication } from "@/app/components/ui/JsonLd"
-import { APP_DESCRIPTION } from "@/app/lib/app-descriptions"
 
-// Titeln kommer från layouten; og-taggarna behöver den uttryckligen.
-export const metadata = pageMetadata({ path: "/", app: "sigishund", title: "Sigishund | Origo", description: APP_DESCRIPTION.sigishund })
+const title = "Bilder på Sigge | Sigishund"
+const description = "Bilder på Sigge, och dagens bild varje morgon."
+
+export const metadata = { title, description, ...pageMetadata({ path: "/", app: "sigishund", title, description }) }
 
 // Sidan är publik; bara inloggade kan lägga in bilder. Dagens bild och första sidan ur arkivet
 // fyller filerna; fröet ger varje besök sin egen ordning, och fler sidor hämtas när man rullar.

@@ -7,6 +7,15 @@ import { isPublicPath, resolveTenant } from "@/app/lib/tenant";
 const DJANGO_SESSION_COOKIE = "sessionid";
 const DJANGO_CSRF_COOKIE = "csrftoken";
 
+// Första sökvägsdelen för varje sida per app, räknad ur app/ i next.config.ts.
+const ROUTE_SEGMENTS: Record<string, string[]> = JSON.parse(process.env.ROUTE_SEGMENTS ?? "{}");
+
+function isKnownRoute(tenant: string | null, pathname: string): boolean {
+  const segments = ROUTE_SEGMENTS[tenant ?? ""];
+  if (!segments) return true;
+  return segments.includes("*") || segments.includes(pathname.split("/")[1]);
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hostname = request.headers.get("host")?.split(":")[0] ?? "";
@@ -57,8 +66,9 @@ export async function proxy(request: NextRequest) {
     if (hasValidSession) validSessionId = sessionId;
 
     // Temporary redirect to the login page (Google: "If the move is only
-    // temporary for some reason, return 302").
-    if (!isPublicRoute && !hasValidSession) {
+    // temporary for some reason, return 302"). En sökväg utan sida skickas inte
+    // till login utan vidare till appens 404, så påhittade adresser svarar 404.
+    if (!isPublicRoute && !hasValidSession && isKnownRoute(tenant, pathname)) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set(
         "redirect",

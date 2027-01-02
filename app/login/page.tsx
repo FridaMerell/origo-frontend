@@ -3,7 +3,7 @@ import { LoginForm } from "@/app/login/login-form"
 import { Section } from "../konto/ui"
 
 export const metadata: Metadata = {
-  title: "Logga in | Origo",
+  title: "Logga in | Fåvitsko",
   description: "Logga in på Origo för att komma åt dina appar och din data.",
   robots: { index: false, follow: true },
 }

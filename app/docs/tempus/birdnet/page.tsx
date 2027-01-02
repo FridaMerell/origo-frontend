@@ -4,7 +4,7 @@ import { DocShell } from "../../doc-shell"
 import { TempusDocsNav } from "../tempus-docs-nav"
 
 export const metadata: Metadata = {
-  title: "BirdNET — Tempus API",
+  title: "BirdNET – Tempus API | Fåvitsko",
   description: "BirdNET-enheter och den löpande strömmen av fågeldetektioner i Tempus API.",
 }
 

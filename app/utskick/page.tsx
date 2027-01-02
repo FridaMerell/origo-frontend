@@ -4,7 +4,7 @@ import { getAnnouncementOptions, verifySession } from "@/app/lib/dal";
 import { UtskickView } from "./utskick-view";
 
 export const metadata: Metadata = {
-  title: "Utskick | Origo",
+  title: "Utskick | Fåvitsko",
   description: "Skicka en notifikation till alla användare.",
 };
 

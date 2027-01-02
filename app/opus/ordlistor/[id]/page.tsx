@@ -8,7 +8,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 	const { id } = await params
 	const glossary = await getGlossary(Number(id)).catch(() => null)
 	return {
-		title: `${glossary?.title ?? "Ordlistan finns inte"} | Origo Opus`,
+		title: `${glossary?.title ?? "Ordlistan finns inte"} | Opus`,
 		description: glossary?.description || "En ordlista i Opus",
 	}
 }

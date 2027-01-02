@@ -8,7 +8,7 @@ import { readStoredMode } from "@/app/lib/color-mode"
 import { TENANT_FONTS } from "@/app/lib/tenant-fonts"
 
 export const metadata = {
-	title: "Sigishund | Origo",
+	title: "Sigishund | Fåvitsko",
 	description: "Bilder på Sigge, och dagens bild varje morgon.",
 }
 

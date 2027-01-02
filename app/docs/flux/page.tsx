@@ -3,7 +3,7 @@ import { DocMarkdown } from "../doc-markdown"
 import { DocShell } from "../doc-shell"
 
 export const metadata: Metadata = {
-  title: "Flux API — Origo-dokumentation",
+  title: "Flux API – dokumentation | Fåvitsko",
   description:
     "Externt API för Flux: projekt, milstolpar, uppgifter, uppdateringar, dokument, designmodell och kodgenerering. Kodexempel i http och C#, med token-autentisering.",
 }

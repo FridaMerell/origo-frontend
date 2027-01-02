@@ -3,7 +3,7 @@ import { DocMarkdown } from "./doc-markdown"
 import { DocShell } from "./doc-shell"
 
 export const metadata: Metadata = {
-  title: "Dokumentation — Origo",
+  title: "Dokumentation | Fåvitsko",
   description:
     "Översikt över Origos appar och deras externa API med token-autentisering.",
 }

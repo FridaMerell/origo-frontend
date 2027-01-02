@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { JsonLd, PERSON_REF, pageMetadata, webPage } from "@/app/components/ui/JsonLd";
 
-const title = "Integritet och cookies | Origo";
+const title = "Integritet och cookies | Fåvitsko";
 const description =
   "Vilka uppgifter Origo sparar, varför, vilka cookies som används och hur du kommer åt eller raderar dina uppgifter.";
 

@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   // Relativa bildadresser (Open Graph) löses mot rotdomänen; sidor på en
   // underdomän ger absoluta adresser via pageMetadata.
   metadataBase: new URL(SITE_URL),
-  title: "Origo",
+  title: "Fåvitsko",
   description: "Samlingsapplikation för en radda appar med helt skilda användningsområden.",
 };
 

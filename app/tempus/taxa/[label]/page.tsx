@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { getTempusSpeciesCategoryByTaxonId, getTempusSpeciesPageByCategory } from "@/app/lib/dal/tempus/species"
 import Link from "next/link"
+import { notFound } from "next/navigation"
 import CompareButton from "./[id]/CompareButton"
 import FollowButton from "./[id]/FollowButton"
 import TaxonSearch from "./taxon-search"
@@ -14,10 +15,12 @@ import { JsonLd, breadcrumbList, pageMetadata, webPage } from "@/app/components/
 export async function generateMetadata({ params }: { params: Promise<{ label: string }> }): Promise<Metadata> {
   const { label } = await params
   const category = parseInt(label) ? await getTempusSpeciesCategoryByTaxonId(label) : null
-  const title = category ? `${category.label} i Sverige – arter och säsonger | Tempus` : "Taxa | Tempus"
-  const description = category
-    ? `Alla ${category.species_count} arter i kategorin ${category.label}, med svenskt och vetenskapligt namn, när de är aktiva och var de lever.`
-    : "En artkategori i Tempus."
+  if (!category) notFound()
+  const title = `${category.label} i Sverige – arter och säsonger | Tempus`
+  const description =
+    category.species_count === 1
+      ? `Arten i kategorin ${category.label}, med svenskt och vetenskapligt namn, när den är aktiv och var den lever.`
+      : `Alla ${category.species_count} arter i kategorin ${category.label}, med svenskt och vetenskapligt namn, när de är aktiva och var de lever.`
   return {
     title,
     description,
@@ -37,9 +40,7 @@ const Page = async ({ params, searchParams }: {
   const { label } = await params
   const { s, p } = await searchParams
 
-  if (!parseInt(label)) {
-    return <div>Ogiltig taxa.</div>
-  }
+  if (!parseInt(label)) notFound()
   const search = typeof s === "string" && s.trim() ? s.trim() : undefined
   const page = typeof p === "string" && parseInt(p) > 0 ? parseInt(p) : 1
 
@@ -51,9 +52,7 @@ const Page = async ({ params, searchParams }: {
     page,
   })
 
-  if (!category) {
-    return <div>Taxa hittades inte.</div>
-  }
+  if (!category) notFound()
 
   const totalPages = Math.max(1, Math.ceil(count / pageSize))
 

@@ -4,7 +4,7 @@ import { DocShell } from "../../doc-shell"
 import { TempusDocsNav } from "../tempus-docs-nav"
 
 export const metadata: Metadata = {
-  title: "Arter — Tempus API",
+  title: "Arter – Tempus API | Fåvitsko",
   description:
     "Läs arter, kategorier, säsongsdata och följda arter i Tempus API, och registrera nya arter från Dyntaxa.",
 }

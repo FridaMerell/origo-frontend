@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/app/lib/dal/auth";
 import { JoinView } from "./join-view";
 
 export const metadata: Metadata = {
-  title: "Gå med | Origo",
+  title: "Gå med | Fåvitsko",
   description: "Skapa ett konto eller gå med i Origo.",
 };
 

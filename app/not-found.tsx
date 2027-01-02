@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Sidan hittades inte | Origo",
+  title: "Sidan hittades inte | Fåvitsko",
   description: "Sidan du letar efter finns inte eller har flyttats.",
 };
 

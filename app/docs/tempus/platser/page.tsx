@@ -4,7 +4,7 @@ import { DocShell } from "../../doc-shell"
 import { TempusDocsNav } from "../tempus-docs-nav"
 
 export const metadata: Metadata = {
-  title: "Platser och områden — Tempus API",
+  title: "Platser och områden – Tempus API | Fåvitsko",
   description:
     "Platser, områden och intressanta lokaler i Tempus API.",
 }

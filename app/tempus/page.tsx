@@ -17,8 +17,9 @@ import { readSeed } from "./home/seed"
 import { parseSelection } from "./home/selection"
 import { yearBannerYear } from "./home/year-banner"
 
-const title = "Tempus | Origo"
-const description = "Säsongsöversikt och ruttplanering."
+const title = "Säsongsöversikt för arter och naturobservationer | Tempus"
+const description =
+  "Vad det är säsong för just nu bland arterna i Sverige, när de toppar och var de lever, med ruttplanering och egna observationer."
 
 export const metadata: Metadata = {
   title,

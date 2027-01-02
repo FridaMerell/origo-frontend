@@ -3,7 +3,7 @@ import { getCurrentUser } from "../lib/dal"
 import { readingProgressApi } from "./_actions/actions"
 import { JsonLd, pageMetadata, webApplication } from "@/app/components/ui/JsonLd"
 
-const title = "Opus - läs böcker i flera utgåvor | Origo Fåvitsko"
+const title = "Läs böcker i flera utgåvor | Opus"
 const description = "Ladda upp texter i flera utgåvor och jämför översättningar genom tiderna"
 
 export const metadata = {

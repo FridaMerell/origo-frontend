@@ -1,6 +1,6 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
 import { buildCookieHeader, fetchOrigoApi } from "@/app/lib/api-client"
 import { TEMPUS_ENDPOINTS } from "@/app/lib/config"
 import { getCurrentUser } from "@/app/lib/dal/auth"
@@ -12,6 +12,7 @@ import {
   getTempusSpeciesPage,
   getTempusSpeciesPageByCategory,
   getTempusSpeciesPhenogram,
+  TEMPUS_SPECIES_TAG,
   type TempusSeasonalOverview,
   type TempusSpecies,
   type TempusTaxonHit,
@@ -177,6 +178,7 @@ export async function createSpeciesCategory(data: SpeciesCategoryFormValues): Pr
   if (!response.ok) {
     return { error: await responseErrorMessage(response, { fieldPath: true }) }
   }
+  updateTag(TEMPUS_SPECIES_TAG)
   revalidatePath("/taxa")
   return { success: true }
 }
@@ -238,6 +240,7 @@ export async function importSpeciesChecklist(
   if (!response.ok) {
     return { error: await responseErrorMessage(response, { fieldPath: true }) }
   }
+  updateTag(TEMPUS_SPECIES_TAG)
   revalidatePath("/taxa")
   return { success: true, message: "Filen har validerats och arterna har lagts i importkön." }
 }

@@ -6,7 +6,7 @@ import PlateFrame from "./ui/PlateFrame"
 import Loading from "./loading"
 
 export const metadata = {
-	title: "Caelus | Origo",
+	title: "Caelus | Fåvitsko",
 	description: "Stjärnhimlen, med Kp-index och molnighet.",
 }
 

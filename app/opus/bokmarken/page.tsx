@@ -3,7 +3,7 @@ import { listAllBookmarks } from "../_actions/bookmark-actions"
 import BookmarksView from "./BookmarksView"
 
 export const metadata: Metadata = {
-	title: "Bokmärken | Origo Opus",
+	title: "Bokmärken | Opus",
 	description: "Dina bokmärken i alla verk och utgåvor",
 }
 

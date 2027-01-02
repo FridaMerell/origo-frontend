@@ -3,7 +3,7 @@ import { getActivity, verifySession } from "@/app/lib/dal";
 import { AktivitetView } from "./aktivitet-view";
 
 export const metadata: Metadata = {
-  title: "Aktivitet | Origo",
+  title: "Aktivitet | Fåvitsko",
   description: "Dina senaste actions.",
 };
 

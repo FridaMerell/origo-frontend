@@ -7,7 +7,7 @@ import QuizView from "../QuizView"
 export async function generateMetadata({ params }: { params: Promise<{ language: string }> }): Promise<Metadata> {
 	const { language } = await params
 	return {
-		title: `Glosförhör: ${languageName(decodeURIComponent(language))} | Origo Opus`,
+		title: `Glosförhör: ${languageName(decodeURIComponent(language))} | Opus`,
 		description: "Glosförhör på dina ord på ett språk",
 	}
 }

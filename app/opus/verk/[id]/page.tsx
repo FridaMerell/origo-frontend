@@ -28,7 +28,7 @@ export async function generateMetadata({
 	const work = id ? await workApi.retrieve(id).catch(() => null) : null
 
 	return {
-		title: `${work?.title ?? "Verket finns inte"} | Origo Opus`,
+		title: `${work?.title ?? "Verket finns inte"} | Opus`,
 		description: work ? work.title : "Läs copyrightfria böcker i Opus",
 	}
 }

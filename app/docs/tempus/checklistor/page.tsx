@@ -4,7 +4,7 @@ import { DocShell } from "../../doc-shell"
 import { TempusDocsNav } from "../tempus-docs-nav"
 
 export const metadata: Metadata = {
-  title: "Checklistor — Tempus API",
+  title: "Checklistor – Tempus API | Fåvitsko",
   description: "Läs, skapa och ändra checklistor och checklistpunkter i Tempus API.",
 }
 

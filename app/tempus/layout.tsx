@@ -13,7 +13,7 @@ import { Splash } from "@/app/components/ui/Splash";
 export const metadata: Metadata = {
   // Gör sidornas relativa kanoniska adresser absoluta, på Tempus egen värd.
   metadataBase: new URL(siteAppUrl("tempus")),
-  title: "Tempus | Origo",
+  title: "Tempus | Fåvitsko",
   description: "Säsongsöversikt och ruttplanering för naturintresserade.",
 };
 

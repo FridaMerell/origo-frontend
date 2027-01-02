@@ -7,7 +7,7 @@ import ReaderFigure from "./reader-figure"
 
 const intro = "Opus är för att läsa samma bok i flera utgåvor bredvid varandra: originalet och översättningarna, eller en gammal utgåva och en ny."
 
-const title = "Opus – analysera litteratur och plugga språk"
+const title = "Opus – analysera litteratur och plugga språk | Fåvitsko"
 
 export const metadata: Metadata = {
 	title,

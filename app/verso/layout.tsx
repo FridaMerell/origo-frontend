@@ -10,7 +10,7 @@ import { TENANT_FONTS } from "@/app/lib/tenant-fonts";
 import VersoShell, { type VersoMode } from "./verso-shell";
 
 export const metadata = {
-  title: "Verso | Origo",
+  title: "Verso | Fåvitsko",
   description: "Husets ritningar, utgifter, planering, uppvärmning och historia samlat på ett ställe.",
 };
 

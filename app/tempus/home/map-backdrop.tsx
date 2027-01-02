@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { BiotopeMap, type BiotopeMapProps } from "../ui/biotope-map/BiotopeMap"
 
 // How much ink the map has. Each mask is two layers: the loupe's circle of full
@@ -37,6 +37,17 @@ const LENS_THEME = { ...THEME, contourMinor: "var(--text)" }
 // circle's opening and closing is styled in globals.css.
 export function MapBackdrop({ ink, ...map }: { ink: keyof typeof INK } & Pick<BiotopeMapProps, "biotope" | "seed">) {
   const root = useRef<HTMLDivElement>(null)
+  // The lens follows only a mouse, so its copy of the map is drawn in the
+  // browser and only where there is one: the page's HTML carries the map once.
+  const [lens, setLens] = useState(false)
+
+  useEffect(() => {
+    const mouse = window.matchMedia("(hover: hover) and (pointer: fine)")
+    const update = () => setLens(mouse.matches)
+    update()
+    mouse.addEventListener("change", update)
+    return () => mouse.removeEventListener("change", update)
+  }, [])
 
   useEffect(() => {
     const element = root.current
@@ -71,16 +82,18 @@ export function MapBackdrop({ ink, ...map }: { ink: keyof typeof INK } & Pick<Bi
           className="absolute inset-0 size-full!"
         />
       </div>
-      <div className={`absolute inset-0 ${LENS[ink]}`}>
-        <BiotopeMap
-          {...map}
-          theme={LENS_THEME}
-          compass={false}
-          aria-hidden="true"
-          preserveAspectRatio="xMaxYMid slice"
-          className="absolute inset-0 size-full!"
-        />
-      </div>
+      {lens && (
+        <div className={`absolute inset-0 ${LENS[ink]}`}>
+          <BiotopeMap
+            {...map}
+            theme={LENS_THEME}
+            compass={false}
+            aria-hidden="true"
+            preserveAspectRatio="xMaxYMid slice"
+            className="absolute inset-0 size-full!"
+          />
+        </div>
+      )}
     </div>
   )
 }

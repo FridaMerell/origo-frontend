@@ -38,7 +38,7 @@ export async function fetchOrigoApi(path: string, init: RequestInit = {}) {
  * Builds a reader for public, user-independent endpoints: the request carries no
  * session, and its JSON is kept in Next's data cache and shared by every visitor
  * for `revalidate` seconds. A failed request is never cached; the reader then
- * returns null so the caller can fall back to a live, authenticated request.
+ * returns null. Fall back to a live request only when it differs (carries a session).
  */
 export function sharedOrigoJson(options: { revalidate: number; tags?: string[] }) {
   const read = unstable_cache(
@@ -47,11 +47,16 @@ export function sharedOrigoJson(options: { revalidate: number; tags?: string[] }
       if (!response.ok) throw new Error(`Origo API responded ${response.status}`);
       return response.json();
     },
-    ["origo-shared-json"],
+    // Alla läsare delar funktionskropp; tid och taggar i nyckeln håller isär två
+    // läsare som läser samma adress, så att den enas taggar inte styr den andras post.
+    ["origo-shared-json", String(options.revalidate), ...(options.tags ?? [])],
     options,
   );
   return async (path: string): Promise<unknown> => {
-    const origin = await resolveOrigin();
+    // Nyckeln byggs på värden, inte på besökarens Origin-huvud: svaret är detsamma
+    // för alla, och ett påhittat Origin skulle annars ge en ny post per värde.
+    const host = (await headers()).get("host");
+    const origin = host ? `https://${host}` : undefined;
     try {
       return await read(path, origin);
     } catch {

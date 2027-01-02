@@ -3,7 +3,7 @@ import { verifySession } from "@/app/lib/dal/auth";
 import { AccountView } from "./account-view";
 
 export const metadata: Metadata = {
-  title: "Konto | Origo",
+  title: "Konto | Fåvitsko",
   description: "Hantera dina kontouppgifter.",
 };
 

@@ -138,12 +138,12 @@ export default function PageView() {
 					<header className={"flex flex-col gap-2"}>
 						
 							<>
-								<h1
+								<h2
 									className={
 										"font-display text-lg font-semibold tracking-tight"
 									}>
 									Hämta förslag på vad du kan titta efter
-								</h1>
+								</h2>
 								<p className={"text-sm text-text-muted"}>
 									Ange information om var du ska befinna dig så hämtar Tempus
 									förslag på vad du kan titta efter.

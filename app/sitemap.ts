@@ -8,8 +8,8 @@ import { resolveTenant, TENANTS, type TenantId } from "@/app/lib/tenant";
 // publicPaths i tenant.ts: där står även sökvägar som inte är sidor (Caelus
 // statiska /data-filer) och prefix utan egen sida (Apsis /kyrka).
 const PAGES: Record<TenantId, string[]> = {
-  verso: [],
-  flux: [],
+  verso: ["/"],
+  flux: ["/"],
   tempus: ["/", "/taxa", "/utforska"],
   opus: ["/"],
   apsis: ["/", "/wall-of-shame"],

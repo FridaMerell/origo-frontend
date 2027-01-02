@@ -4,7 +4,7 @@ import { DocShell } from "../doc-shell"
 import { TempusDocsNav } from "./tempus-docs-nav"
 
 export const metadata: Metadata = {
-  title: "Tempus API — Origo-dokumentation",
+  title: "Tempus API – dokumentation | Fåvitsko",
   description:
     "Externt API för Tempus: observationer, arter och checklistor. Kodexempel i http och C#, med token-autentisering.",
 }

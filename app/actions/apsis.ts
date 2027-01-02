@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { APSIS_ENDPOINTS } from "@/app/lib/config"
-import { buildCookieHeader, fetchOrigoApi } from "@/app/lib/api-client"
+import { buildCookieHeader, fetchOrigoApi, sharedOrigoJson } from "@/app/lib/api-client"
 import { getSessionCookies } from "@/app/lib/session"
 import { getCurrentUser } from "@/app/lib/dal/auth"
 import type { ApsisPlace } from "@/app/lib/dal/apsis"
@@ -149,9 +149,12 @@ export async function getApsisPlaceSummaries(ids: string[]): Promise<Record<stri
   return response.json().catch(() => ({}))
 }
 
+// Svenska kyrkans uppgifter om en plats ändras nästan aldrig och är desamma för alla,
+// så de delas i ett dygn i stället för att hämtas på nytt vid varje sidvisning.
+const readSharedPlace = sharedOrigoJson({ revalidate: 60 * 60 * 24 })
+
 // Public, like the posts themselves: no session is needed to read a connected church.
+// Ett misslyckat svar sparas inte och görs inte heller om direkt: det är samma anrop.
 export async function getApsisPlace(id: string): Promise<ApsisPlace | null> {
-  const response = await fetchOrigoApi(APSIS_ENDPOINTS.place(id))
-  if (!response.ok) return null
-  return response.json().catch(() => null)
+  return (await readSharedPlace(APSIS_ENDPOINTS.place(id))) as ApsisPlace | null
 }

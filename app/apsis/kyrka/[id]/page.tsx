@@ -54,6 +54,7 @@ const photo = (post: ApsisPost | null) => {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const { post, place } = await loadChurch(id);
+  if (!post) notFound();
   const name = churchName(post);
   const subject = post?.has_apsis === false ? "utan absid" : "absid";
   const title = place?.municipality ? `${name}, ${place.municipality} – ${subject} | Apsis` : `${name} – ${subject} | Apsis`;

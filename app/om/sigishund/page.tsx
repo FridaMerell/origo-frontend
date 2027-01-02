@@ -7,7 +7,7 @@ import PickFigure from "./pick-figure"
 
 const intro = "Sigishund var en liten pudel med enorm förmåga att vara ivägen, dra i kopplet, skälla i bilen, och se ynklig men söt ut. "
 
-const title = "Daglig uppdatering om vad som hänt i Sigges liv"
+const title = "Sigishund – daglig uppdatering om vad som hänt i Sigges liv | Fåvitsko"
 
 export const metadata: Metadata = {
 	title,

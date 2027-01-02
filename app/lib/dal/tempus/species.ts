@@ -284,6 +284,11 @@ export async function getTempusSpeciesItems(ids: Iterable<string>): Promise<Temp
     .filter((species): species is TempusSpecies => species !== undefined)
 }
 
+// Kategorierna och arterna per kategori delas av alla utloggade besökare i fem
+// minuter. Taggen töms när en kategori skapas eller en artlista importeras.
+export const TEMPUS_SPECIES_TAG = "tempus-species"
+const readSharedSpecies = sharedOrigoJson({ revalidate: 300, tags: [TEMPUS_SPECIES_TAG] })
+
 export const getTempusSpeciesCategories = cache(
   async (params?: TempusListParams): Promise<TempusSpeciesCategory[]> =>
     (await getTempusSpeciesCategoriesPage(params)).results
@@ -310,7 +315,7 @@ export const getTempusSpeciesCategoriesPage = cache(
     const page = await fetchTempusPage<TempusSpeciesCategory>(
       TEMPUS_ENDPOINTS.speciesCategories,
       query,
-      { allowAnonymous: true },
+      { allowAnonymous: true, shared: readSharedSpecies },
     )
     return { ...page, pageSize: query.page_size }
   }
@@ -326,7 +331,7 @@ export const getTempusSpeciesCategoryByTaxonId = cache(
     const page = await fetchTempusPage<TempusSpeciesCategory>(
       TEMPUS_ENDPOINTS.speciesCategories,
       { taxon_id: taxonId },
-      { allowAnonymous: true },
+      { allowAnonymous: true, shared: readSharedSpecies },
     )
     return page.results[0] ?? null
   }
@@ -403,7 +408,8 @@ export const getTempusSpeciesPageByCategory = cache(
     const page = await fetchTempusPage<TempusSpecies>(
       TEMPUS_ENDPOINTS.species,
       { ...query, categories__taxon_id: taxonId },
-      { allowAnonymous: true },
+      // En sökning (?s=) går förbi cachen: varje sökord skulle annars bli en egen post.
+      { allowAnonymous: true, shared: query.search ? undefined : readSharedSpecies },
     )
     return {
       ...page,

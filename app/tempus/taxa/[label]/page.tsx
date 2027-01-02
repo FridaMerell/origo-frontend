@@ -9,14 +9,14 @@ import AddSpeciesPanel from "../add-species-panel"
 import RebuildPhenogramsButton from "../rebuild-phenograms-button"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { getCurrentUser } from "@/app/lib/dal/auth"
-import { JsonLd, pageMetadata, webPage } from "@/app/components/ui/JsonLd"
+import { JsonLd, breadcrumbList, pageMetadata, webPage } from "@/app/components/ui/JsonLd"
 
 export async function generateMetadata({ params }: { params: Promise<{ label: string }> }): Promise<Metadata> {
   const { label } = await params
   const category = parseInt(label) ? await getTempusSpeciesCategoryByTaxonId(label) : null
-  const title = category ? `${category.label} | Taxonomier` : "Taxa | Tempus"
+  const title = category ? `${category.label} i Sverige – arter och säsonger | Tempus` : "Taxa | Tempus"
   const description = category
-    ? `Alla arter i kategorin ${category.label} i Tempus, med svenskt och vetenskapligt namn.`
+    ? `Alla ${category.species_count} arter i kategorin ${category.label}, med svenskt och vetenskapligt namn, när de är aktiva och var de lever.`
     : "En artkategori i Tempus."
   return {
     title,
@@ -75,6 +75,10 @@ const Page = async ({ params, searchParams }: {
           name: category.label,
           description: `Alla arter i kategorin ${category.label} i Tempus, med svenskt och vetenskapligt namn.`,
           about: { "@type": "Taxon", name: category.label, identifier: `Dyntaxa ${category.taxon_id}` },
+          breadcrumb: breadcrumbList("tempus", [
+            { name: "Taxonomier", path: "/taxa" },
+            { name: category.label, path: `/taxa/${label}` },
+          ]),
         })}
       />
       <div className="flex flex-wrap items-baseline justify-between gap-3 md:mt-5">

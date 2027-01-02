@@ -62,9 +62,23 @@ export default function TempusShell({ initialMode, children }: { initialMode: Co
       <main className="min-w-0 flex-1  sm:pb-0">{children}</main>
       <footer className="mt-15 border-t border-border bg-surface pb-[calc(4.5rem+env(safe-area-inset-bottom))] text-text-muted sm:pb-0">
         <div className="container mx-auto flex flex-col items-center justify-between gap-3 py-6 text-sm max-sm:px-4 sm:flex-row">
-          <p className="font-mono">
-            Tempus <span className="text-text-faint">·</span> ORIGO {process.env.NEXT_PUBLIC_ORIGO_VERSION}
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <p className="font-mono">
+              Tempus <span className="text-text-faint">·</span> ORIGO {process.env.NEXT_PUBLIC_ORIGO_VERSION}
+            </p>
+            <a
+              href={siteHrefs.origo ? `${siteHrefs.origo}om/tempus` : "#"}
+              className="no-underline hover:text-accent hover:underline"
+            >
+              Om Tempus
+            </a>
+            <a
+              href={siteHrefs.origo ? `${siteHrefs.origo}integritet` : "#"}
+              className="no-underline hover:text-accent hover:underline"
+            >
+              Integritet
+            </a>
+          </div>
           <nav aria-label="Systerplatser" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             {APP_LINKS.filter((site) => site.id !== "tempus").map((site) => (
               <a
@@ -75,12 +89,6 @@ export default function TempusShell({ initialMode, children }: { initialMode: Co
                 {site.name}
               </a>
             ))}
-            <a
-              href={siteHrefs.origo ? `${siteHrefs.origo}integritet` : "#"}
-              className="no-underline hover:text-accent hover:underline"
-            >
-              Integritet
-            </a>
           </nav>
         </div>
       </footer>

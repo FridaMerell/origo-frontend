@@ -9,6 +9,7 @@ import {
   type TempusHabitat,
   getTempusSpeciesCategoryItem,
 } from "@/app/lib/dal"
+import { getTempusSpeciesPhenogram } from "@/app/lib/dal/tempus/species"
 import {
   BiotopeMap,
   SwedenMap,
@@ -18,7 +19,7 @@ import type { SwedenMapPoint } from "@/app/tempus/ui/biotope-map/SwedenMap"
 import { biotopePropsFromSpecies } from "@/app/tempus/ui/biotope-map/BiotopeMap"
 import { getTempusAllObservationsPage } from "@/app/lib/dal/tempus/observations"
 import { getCurrentUser } from "@/app/lib/dal/auth"
-import { JsonLd, pageMetadata, webPage } from "@/app/components/ui/JsonLd"
+import { JsonLd, breadcrumbList, pageMetadata, webPage } from "@/app/components/ui/JsonLd"
 import { formatDateLongOrNull, formatDateNumeric } from "@/app/lib/formatters"
 import { formatUserName } from "@/app/lib/format-user-name"
 import { ChevronLeft, ChevronRight } from "lucide-react"
@@ -69,8 +70,10 @@ export async function generateMetadata({ params }: { params: Promise<{ label: st
   const scientific = species.swedish_name && species.scientific_name !== species.swedish_name
     ? ` (${species.scientific_name})`
     : ""
-  const title = `${name} | Arter`
-  const description = `${name}${scientific}: när arten är aktiv under året, var den förekommer och dess livsmiljö.`
+  // Versal först i titeln; Dyntaxas svenska namn skrivs med gemener.
+  const heading = name.charAt(0).toLocaleUpperCase("sv") + name.slice(1)
+  const title = `${heading}${scientific} – säsong och livsmiljö | Tempus`
+  const description = `${heading}${scientific}: när arten är aktiv under året, när den toppar, var den förekommer och vilka biotoper den lever i.`
   return {
     title,
     description,
@@ -102,12 +105,14 @@ const Page = async ({ params, searchParams }: {
     ? null
     : geoAreas.find((geoArea) => geoArea.id === selectedId) ?? geoAreas[0] ?? null
 
-  const [species, category, observations, photoObservations] = await Promise.all([
+  const [species, category, observations, photoObservations, phenogram] = await Promise.all([
     getTempusSpeciesItem(id),
     fromHomeOverview ? Promise.resolve(null) : getTempusSpeciesCategoryItem(routeLabel),
     // `id` is the Dyntaxa taxon id, which the observation filter accepts.
     isGuest ? null : getTempusAllObservationsPage({ species: id, page: observationPage, page_size: 10 }),
     isGuest ? null : getTempusAllObservationsPage({ species: id, has_photos: "true", page_size: 12 }),
+    // Säsongskurvan renderas på servern så att den finns i sidans HTML.
+    getTempusSpeciesPhenogram(id, selectedGeoArea?.id),
   ])
   if (!species) notFound()
 
@@ -182,9 +187,11 @@ const Page = async ({ params, searchParams }: {
         <div className="grid border-b border-border md:grid-cols-3">
           <div className="flex min-w-0 flex-col py-4 md:col-span-2 md:pr-5">
             <PhenogramPanel
+              key={`${id}:${selectedGeoArea?.id ?? ""}`}
               id={id}
               geoAreaId={selectedGeoArea?.id}
               areaName={selectedGeoArea?.name ?? "hela Sverige"}
+              initial={phenogram}
               sheet
             />
           </div>
@@ -328,6 +335,14 @@ const Page = async ({ params, searchParams }: {
           path: canonicalPath(species),
           name,
           description: `${name}: när arten är aktiv under året, var den förekommer och dess livsmiljö.`,
+          breadcrumb: breadcrumbList("tempus", [
+            { name: "Taxonomier", path: "/taxa" },
+            ...species.categories
+              .filter((speciesCategory) => speciesCategory.taxon_id)
+              .slice(0, 1)
+              .map((speciesCategory) => ({ name: speciesCategory.label, path: `/taxa/${speciesCategory.taxon_id}` })),
+            { name, path: canonicalPath(species) },
+          ]),
           about: {
             "@type": "Taxon",
             name: species.scientific_name,

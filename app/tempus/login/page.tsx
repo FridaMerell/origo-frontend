@@ -7,6 +7,7 @@ import { LogoMark } from "@/app/tempus/ui/LogoMark"
 export const metadata: Metadata = {
   title: `Logga in | ${TENANTS.tempus.name}`,
   description: `Logga in på ${TENANTS.tempus.name}`,
+  robots: { index: false, follow: true },
 }
 
 export default async function TempusLoginPage({

@@ -42,10 +42,13 @@ function EmptyPhenogram({ areaName }: { areaName: string }) {
   )
 }
 
-export default function PhenogramPanel({ id, geoAreaId, areaName, sheet = false }: { id: string; geoAreaId?: string; areaName: string; sheet?: boolean }) {
-  const [phenogram, setPhenogram] = useState<TempusPhenogram | null | undefined>(undefined)
+// `initial` är kurvan som servern redan hämtat för samma art och område, så att
+// säsongen finns i sidans HTML; utan den hämtas kurvan efter laddning.
+export default function PhenogramPanel({ id, geoAreaId, areaName, sheet = false, initial }: { id: string; geoAreaId?: string; areaName: string; sheet?: boolean; initial?: TempusPhenogram | null }) {
+  const [phenogram, setPhenogram] = useState<TempusPhenogram | null | undefined>(initial)
 
   useEffect(() => {
+    if (initial !== undefined) return
     let cancelled = false
     loadSpeciesPhenogram(id, geoAreaId)
       .then((data) => {
@@ -55,7 +58,7 @@ export default function PhenogramPanel({ id, geoAreaId, areaName, sheet = false 
         if (!cancelled) setPhenogram(null)
       })
     return () => { cancelled = true }
-  }, [geoAreaId, id])
+  }, [geoAreaId, id, initial])
 
   if (phenogram === undefined && sheet) return <p role="status" aria-live="polite" className="py-8 text-xs italic text-text-muted">Hämtar aktivitetsdata…</p>
   if (phenogram === undefined) return <div role="status" aria-live="polite" className="flex min-h-80 w-full flex-col items-center justify-center gap-3 rounded border border-dashed border-border bg-surface-2/50 text-text-muted md:min-h-96"><Loader size={22} className="animate-spin text-accent" /><p className="text-sm">Hämtar aktivitetsdata…</p></div>

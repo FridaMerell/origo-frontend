@@ -1,8 +1,7 @@
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { NextResponse } from "next/server";
 import { getCurrentUser, getTempusObservationItem } from "@/app/lib/dal";
-import { getSessionCookies } from "@/app/lib/session";
-import { STORAGE_BUCKET, STORAGE_ENDPOINT, storage, storageUrlForKey } from "@/app/lib/storage";
+import { RASTER_IMAGE_TYPES, STORAGE_BUCKET, STORAGE_ENDPOINT, storage, storageUrlForKey } from "@/app/lib/storage";
 
 // Sigishunds filer laddas upp direkt till Djangos filvolym (app/lib/upload-file.ts).
 const ALLOWED_FOLDERS = ["verso", "flux", "apsis", "opus"];
@@ -31,8 +30,9 @@ function uniqueKey(folder: string, fileName: string): string {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const { sessionId } = await getSessionCookies();
-  if (!sessionId) {
+  // En giltig session, inte bara en cookie med rätt namn: /api ligger utanför
+  // proxy.ts, så ingen annan kontroll sker innan filen skrivs till R2.
+  if (!(await getCurrentUser())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -50,7 +50,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (files.length % 2 !== 0) {
       return NextResponse.json({ error: "Varje bild måste skickas med sin miniatyr." }, { status: 400 });
     }
-    if (files.some((file) => !file.type.startsWith("image/") || file.size > TEMPUS_MAX_BYTES)) {
+    if (files.some((file) => !RASTER_IMAGE_TYPES.has(file.type) || file.size > TEMPUS_MAX_BYTES)) {
       return NextResponse.json({ error: "Bara bilder på högst 3 MB kan laddas upp." }, { status: 400 });
     }
     target = await tempusFolder(formData.get("observation"));
@@ -68,6 +68,12 @@ export async function POST(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     target = `tempus/${user.id}/recordings`;
+  } else if (folder === "apsis") {
+    // Apsis filer läses utan session, så bara rasterbilder tas emot.
+    if (files.some((file) => !RASTER_IMAGE_TYPES.has(file.type))) {
+      return NextResponse.json({ error: "Bara bilder kan laddas upp." }, { status: 400 });
+    }
+    target = folder;
   } else if (typeof folder === "string" && ALLOWED_FOLDERS.includes(folder)) {
     target = folder;
   }

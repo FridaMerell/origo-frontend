@@ -1,7 +1,7 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { NextResponse } from "next/server";
 import { getSessionCookies } from "@/app/lib/session";
-import { STORAGE_BUCKET, storage, storageKeyFromUrl } from "@/app/lib/storage";
+import { STORAGE_BUCKET, servedFileType, storage, storageKeyFromUrl } from "@/app/lib/storage";
 
 // Läser R2. Sigishunds filer hämtas inte här utan direkt från Djangos
 // filvolym (fileProxyUrl i app/lib/files.ts).
@@ -35,11 +35,24 @@ export async function GET(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: "File not found" }, { status: 404 });
     }
 
+    // Typen bestäms av vitlistan, inte av vad uppladdaren angav. Filer utanför
+    // den blir nedladdningar; sandbox-CSP:n hindrar skript även i t.ex. en SVG
+    // som öppnas direkt (i en <img> gäller den inte, och bilden visas som vanligt).
+    // Chromes pdf-visare fungerar inte i en sandbox, så pdf får bara nosniff.
+    const served = servedFileType(key, result.ContentType);
+    const disposition = result.ContentDisposition ?? "inline";
     const headers: Record<string, string> = {
-      "Content-Type": result.ContentType ?? "application/octet-stream",
+      "Content-Type": served.type,
+      "Content-Disposition": served.inline ? disposition : disposition.replace(/^\s*inline\b/i, "attachment"),
+      "X-Content-Type-Options": "nosniff",
       "Accept-Ranges": "bytes",
     };
-    if (result.ContentDisposition) headers["Content-Disposition"] = result.ContentDisposition;
+    if (!/^\s*attachment\b/i.test(headers["Content-Disposition"]) && !served.inline) {
+      headers["Content-Disposition"] = "attachment";
+    }
+    if (served.type !== "application/pdf") {
+      headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+    }
     if (result.ContentLength !== undefined) headers["Content-Length"] = String(result.ContentLength);
     if (result.ContentRange) headers["Content-Range"] = result.ContentRange;
 

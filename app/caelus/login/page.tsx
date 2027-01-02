@@ -6,6 +6,7 @@ import OrionChart from "../ui/OrionChart"
 export const metadata: Metadata = {
 	title: `Logga in | ${TENANTS.caelus.name}`,
 	description: `Logga in på ${TENANTS.caelus.name}`,
+	robots: { index: false, follow: true },
 }
 
 export default async function CaelusLoginPage({

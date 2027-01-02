@@ -6,6 +6,7 @@ import { getUsers } from "@/app/lib/dal/flux";
 import { UserProvider } from "@/app/lib/user-context";
 import { NavProgressProvider } from "@/app/lib/nav-progress";
 import { resolveTenant } from "@/app/lib/tenant";
+import { SITE_URL } from "@/app/lib/config";
 import { ToastProvider } from "@/app/components/ui/ToastProvider";
 import { ServiceWorkerRegistrar } from "@/app/components/ServiceWorkerRegistrar";
 import "./globals.css";
@@ -21,6 +22,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  // Relativa bildadresser (Open Graph) löses mot rotdomänen; sidor på en
+  // underdomän ger absoluta adresser via pageMetadata.
+  metadataBase: new URL(SITE_URL),
   title: "Origo",
   description: "Samlingsapplikation för en radda appar med helt skilda användningsområden.",
 };

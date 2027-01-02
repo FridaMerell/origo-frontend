@@ -31,6 +31,59 @@ export function storageUrlForKey(key: string): string {
   return `${STORAGE_ENDPOINT}/${STORAGE_BUCKET}/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+// Filtyper som /api/files visar i webbläsaren, efter nyckelns filändelse. Typen
+// som sparades vid uppladdningen väljs av den som laddar upp och används bara
+// om den själv står här; allt annat skickas som nedladdning, så att en uppladdad
+// html- eller xml-fil aldrig körs på appens domän.
+const INLINE_TYPES: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+  heic: "image/heic",
+  heif: "image/heif",
+  ico: "image/x-icon",
+  svg: "image/svg+xml",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  oga: "audio/ogg",
+  opus: "audio/ogg",
+  flac: "audio/flac",
+  weba: "audio/webm",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  pdf: "application/pdf",
+};
+const INLINE_TYPE_SET = new Set(Object.values(INLINE_TYPES));
+
+/** Typen /api/files svarar med, och om filen får visas i webbläsaren. */
+export function servedFileType(key: string, storedType: string | undefined): { type: string; inline: boolean } {
+  const extension = key.slice(key.lastIndexOf("/") + 1).split(".").slice(1).pop()?.toLowerCase();
+  const byExtension = extension ? INLINE_TYPES[extension] : undefined;
+  if (byExtension) return { type: byExtension, inline: true };
+  const stored = storedType?.split(";")[0].trim().toLowerCase();
+  if (stored && INLINE_TYPE_SET.has(stored)) return { type: stored, inline: true };
+  return { type: "application/octet-stream", inline: false };
+}
+
+// Rasterbilder, det enda Apsis och Tempus tar emot. SVG kan bära skript och
+// behövs inte där.
+export const RASTER_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/heic",
+  "image/heif",
+]);
+
 export function storageKeyFromUrl(url: string): string | null {
   let parsed: URL;
   try {

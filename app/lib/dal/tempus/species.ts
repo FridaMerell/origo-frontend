@@ -306,9 +306,11 @@ export const getTempusSpeciesCategoriesAll = cache(
 export const getTempusSpeciesCategoriesPage = cache(
   async (params?: TempusListParams): Promise<TempusPage<TempusSpeciesCategory>> => {
     const query = paginationQuery(params, 24, 50)
+    // Publik lista (/taxa och sitemapen): API:t serverar kategorierna utan session.
     const page = await fetchTempusPage<TempusSpeciesCategory>(
       TEMPUS_ENDPOINTS.speciesCategories,
-      query
+      query,
+      { allowAnonymous: true },
     )
     return { ...page, pageSize: query.page_size }
   }
@@ -323,7 +325,8 @@ export const getTempusSpeciesCategoryByTaxonId = cache(
   async (taxonId: string): Promise<TempusSpeciesCategory | null> => {
     const page = await fetchTempusPage<TempusSpeciesCategory>(
       TEMPUS_ENDPOINTS.speciesCategories,
-      { taxon_id: taxonId }
+      { taxon_id: taxonId },
+      { allowAnonymous: true },
     )
     return page.results[0] ?? null
   }
@@ -396,10 +399,12 @@ export const getTempusSpeciesPageByCategory = cache(
     params?: TempusListParams
   ): Promise<TempusPage<TempusSpecies>> => {
     const query = paginationQuery(params, 25, 50)
-    const page = await fetchTempusPage<TempusSpecies>(TEMPUS_ENDPOINTS.species, {
-      ...query,
-      categories__taxon_id: taxonId,
-    })
+    // Publik lista (/taxa/[label]): API:t serverar arterna utan session.
+    const page = await fetchTempusPage<TempusSpecies>(
+      TEMPUS_ENDPOINTS.species,
+      { ...query, categories__taxon_id: taxonId },
+      { allowAnonymous: true },
+    )
     return {
       ...page,
       pageSize: query.page_size,

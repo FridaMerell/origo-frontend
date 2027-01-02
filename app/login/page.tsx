@@ -5,6 +5,7 @@ import { Section } from "../konto/ui"
 export const metadata: Metadata = {
   title: "Logga in | Origo",
   description: "Logga in på Origo för att komma åt dina appar och din data.",
+  robots: { index: false, follow: true },
 }
 
 export default async function LoginPage({

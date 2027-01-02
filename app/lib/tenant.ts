@@ -11,8 +11,8 @@ type TenantConfig = {
 }
 
 export const TENANTS: Record<TenantId, TenantConfig> = {
-  verso: { name: "Verso" },
-  flux: { name: "Flux" },
+  verso: { name: "Verso", publicPaths: ["/"] },
+  flux: { name: "Flux", publicPaths: ["/"] },
   tempus: { name: "Tempus", publicPaths: ["/", "/taxa", "/utforska"] },
   opus: {name: "Opus", publicPaths: ["/"]},
   apsis: { name: "Apsis", publicPaths: ["/", "/kyrka",'/wall-of-shame'] },

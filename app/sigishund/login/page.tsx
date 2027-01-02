@@ -5,6 +5,7 @@ import { TENANTS } from "@/app/lib/tenant"
 export const metadata: Metadata = {
 	title: `Logga in | ${TENANTS.sigishund.name}`,
 	description: `Logga in på ${TENANTS.sigishund.name}`,
+	robots: { index: false, follow: true },
 }
 
 export default async function SigishundLoginPage({

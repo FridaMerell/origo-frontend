@@ -40,7 +40,7 @@ const NO_GRAMMAR = {
 type Entry = ReadingGloss["lexical_entry"]
 type Form = NonNullable<ReadingGloss["form"]>
 
-function entry(id: string, lemma: string, part_of_speech: string, translation: string, modern_form: string): Entry {
+function entry(id: number, lemma: string, part_of_speech: string, translation: string, modern_form: string): Entry {
 	return {
 		id,
 		lemma,
@@ -57,28 +57,28 @@ function entry(id: string, lemma: string, part_of_speech: string, translation: s
 		glossaries: [],
 		forms: [],
 		can_edit: false,
-	} as Entry
+	}
 }
 
-function form(id: string, text: string, kind: Form["kind"], grammar: Partial<typeof NO_GRAMMAR> = {}): Form {
+function form(id: number, text: string, kind: Form["kind"], grammar: Partial<typeof NO_GRAMMAR> = {}): Form {
 	return { id, form: text, kind, inflection: "", is_uncertain: false, ...NO_GRAMMAR, ...grammar }
 }
 
 const WORDS: { text: string; entry: Entry; form: Form }[] = [
 	{
 		text: "looff",
-		entry: entry("lof", "lof", "substantiv", "lov, beröm", "lov"),
-		form: form("looff", "looff", "spelling"),
+		entry: entry(1, "lof", "substantiv", "lov, beröm", "lov"),
+		form: form(1, "looff", "spelling"),
 	},
 	{
 		text: "hymmerikis",
-		entry: entry("himmerike", "himmerike", "substantiv", "himmelriket", "himmelrike"),
-		form: form("hymmerikis", "hymmerikis", "inflection", { grammatical_case: "genitive", number: "singular" }),
+		entry: entry(2, "himmerike", "substantiv", "himmelriket", "himmelrike"),
+		form: form(2, "hymmerikis", "inflection", { grammatical_case: "genitive", number: "singular" }),
 	},
 	{
 		text: "giffwa",
-		entry: entry("giva", "giva", "verb", "ge", "ge"),
-		form: form("giffwa", "giffwa", "spelling"),
+		entry: entry(3, "giva", "verb", "ge", "ge"),
+		form: form(3, "giffwa", "spelling"),
 	},
 ]
 
@@ -95,7 +95,7 @@ export function annotationsIn(content: string): ReadingAnnotation[] {
 	if (!content.startsWith("assit")) return []
 	return [
 		{
-			id: "assit",
+			id: 1,
 			kind: "definition",
 			start_offset: 0,
 			end_offset: content.length,
